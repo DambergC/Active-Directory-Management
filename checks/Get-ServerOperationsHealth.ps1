@@ -73,7 +73,7 @@ function Get-ServerOperationsHealth {
                         Deadline = $update.Deadline
                     }
                 }
-            })
+            } | Select-Object Title, KBArticleIDs, IsDownloaded, Categories, @{ Name = 'Deadline'; Expression = { Format-HealthDate $_.Deadline } })
             $status = if ($updates.Count -gt 0) { 'Warning' } else { 'OK' }
             Add-Result 'Pending Windows updates' $server $status "$($updates.Count) update(s) available from the server's configured Windows Update source. This inventory is not an approved compliance baseline." $updates
         } catch {

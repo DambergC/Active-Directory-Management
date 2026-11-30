@@ -56,7 +56,7 @@ foreach ($server in $LogServers) {
                 $sid = if ($event.Id -eq 4624) { $fields['TargetUserSid'] } else { $fields['SubjectUserSid'] }
                 if ($event.Id -eq 4672 -or ($sid -and $PrivilegedSids.ContainsKey($sid))) {
                     [pscustomobject]@{
-                        TimeCreated = $event.TimeCreated; EventId = $event.Id; SID = $sid
+                        TimeCreated = Format-HealthDate $event.TimeCreated; EventId = $event.Id; SID = $sid
                         Account = if ($event.Id -eq 4624) { "$($fields['TargetDomainName'])\$($fields['TargetUserName'])" } else { "$($fields['SubjectDomainName'])\$($fields['SubjectUserName'])" }
                         LogonId = if ($event.Id -eq 4624) { $fields['TargetLogonId'] } else { $fields['SubjectLogonId'] }
                         LogonType = $fields['LogonType']; IpAddress = $fields['IpAddress']; Privileges = $fields['PrivilegeList']
@@ -65,7 +65,7 @@ foreach ($server in $LogServers) {
             }
         )
         $status = if ($MembershipComplete) { 'OK' } else { 'Partial' }
-        Add-Result 'Privileged logons' $server $status "Events since $($now.AddDays(-$LogonDays)): 4624 for resolved group members and all 4672 events. Audit policy, retention and current membership limit coverage." $matches
+        Add-Result 'Privileged logons' $server $status "Events since $(Format-HealthDate $now.AddDays(-$LogonDays)) UTC: 4624 for resolved group members and all 4672 events. Audit policy, retention and current membership limit coverage." $matches
     } catch {
         Add-Result 'Privileged logons' $server 'Error' $_.Exception.Message
     }

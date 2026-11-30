@@ -1,6 +1,7 @@
 $ErrorActionPreference = 'Stop'
 
 & {
+    . (Join-Path $PSScriptRoot '../checks/Format-HealthDate.ps1')
     . (Join-Path $PSScriptRoot '../checks/Get-PrivilegedExposureHealth.ps1')
     . (Join-Path $PSScriptRoot '../checks/Get-SecurityPostureHealth.ps1')
 
@@ -67,13 +68,13 @@ $ErrorActionPreference = 'Stop'
     $passwords = @($rows | Where-Object { $null -ne $_.PasswordLastSet })
     if ($logons.Count -ne 6 -or $passwords.Count -ne 4) { throw 'Expected date rows are missing.' }
     foreach ($row in $logons) {
-        if ($row.LastLogonDate -isnot [string] -or $row.LastLogonDate -cne '2026-11-24T08:38:37.8320000Z') {
-            throw 'LastLogonDate must be an ISO 8601 UTC string.'
+        if ($row.LastLogonDate -isnot [string] -or $row.LastLogonDate -cne '2026-11-24 08:38') {
+            throw 'LastLogonDate must use yyyy-MM-dd HH:mm in UTC.'
         }
     }
     foreach ($row in $passwords) {
-        if ($row.PasswordLastSet -isnot [string] -or $row.PasswordLastSet -cne '2026-06-02T04:43:02.8530000Z') {
-            throw 'PasswordLastSet must be an ISO 8601 UTC string.'
+        if ($row.PasswordLastSet -isnot [string] -or $row.PasswordLastSet -cne '2026-06-02 04:43') {
+            throw 'PasswordLastSet must use yyyy-MM-dd HH:mm in UTC.'
         }
     }
     $missing = @($rows | Where-Object SamAccountName -eq 'missing')

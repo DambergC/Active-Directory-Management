@@ -17,7 +17,7 @@ function Get-BackupHealth {
             $success = @($messages | Where-Object { $_.MessageID -eq 5035 } | Select-Object -First 1)
             $problems = @($messages | Where-Object { $_.Severity -in @(2147483648, 3221225472) -and ($success.Count -eq 0 -or $_.Time -gt $success[0].Time) })
             $status = if ($success.Count -eq 0 -or $problems.Count -gt 0) { 'Warning' } else { 'OK' }
-            Add-Result 'SCCM backup' $SiteCode $status "Status messages within $BackupMaxAgeDays days: $($success.Count) success (5035), $($problems.Count) subsequent warnings/errors. This does not verify the current run or recoverability." @($messages | Select-Object Time, MessageID, Severity, MachineName, Component)
+            Add-Result 'SCCM backup' $SiteCode $status "Status messages within $BackupMaxAgeDays days: $($success.Count) success (5035), $($problems.Count) subsequent warnings/errors. This does not verify the current run or recoverability." @($messages | Select-Object @{ Name = 'Time'; Expression = { Format-HealthDate $_.Time } }, MessageID, Severity, MachineName, Component)
         } catch {
             Add-Result 'SCCM backup' $SiteCode 'Error' $_.Exception.Message
         }
@@ -43,7 +43,7 @@ function Get-BackupHealth {
                 ($success.Count -eq 0 -or $_.TimeCreated -gt $success[0].TimeCreated)
             })
             $status = if ($success.Count -eq 0 -or $issues.Count -gt 0) { 'Warning' } else { 'OK' }
-            Add-Result 'Windows Server Backup' $server $status "Within $BackupMaxAgeDays days: $($success.Count) success event(s), $($issues.Count) later warning/error event(s). Job success does not prove recoverability." @($events | Select-Object TimeCreated, Id, LevelDisplayName, Message)
+            Add-Result 'Windows Server Backup' $server $status "Within $BackupMaxAgeDays days: $($success.Count) success event(s), $($issues.Count) later warning/error event(s). Job success does not prove recoverability." @($events | Select-Object @{ Name = 'TimeCreated'; Expression = { Format-HealthDate $_.TimeCreated } }, Id, LevelDisplayName, Message)
         } catch {
             Add-Result 'Windows Server Backup' $server 'Error' $_.Exception.Message
         }

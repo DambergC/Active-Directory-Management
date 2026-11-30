@@ -7,7 +7,7 @@ function Get-ServerRebootHealth {
     try {
         $os = Get-CimInstance -ComputerName $server -ClassName Win32_OperatingSystem -ErrorAction Stop
         if (-not $os.LastBootUpTime) { throw 'LastBootUpTime was not returned.' }
-        Add-Result 'Last reboot' $server 'OK' 'Operating system last boot time.' @([pscustomobject]@{ LastBootUpTime = $os.LastBootUpTime })
+        Add-Result 'Last reboot' $server 'OK' 'Operating system last boot time.' @([pscustomobject]@{ LastBootUpTime = Format-HealthDate $os.LastBootUpTime })
     } catch {
         Add-Result 'Last reboot' $server 'Error' $_.Exception.Message
     }

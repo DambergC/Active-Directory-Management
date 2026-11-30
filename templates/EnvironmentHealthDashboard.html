@@ -123,9 +123,10 @@ var tabs = [], main = document.getElementById('main'), nav = document.getElement
 function formatLegacyDate(v){
   if(typeof v!=='string') return v;
   var match = /^\/Date\((-?\d+)(?:[+-]\d{4})?\)\/$/.exec(v);
-  if(!match) return v;
-  var date = new Date(Number(match[1]));
-  return isNaN(date.getTime()) ? v : date.toISOString().replace('T',' ').replace('Z',' UTC');
+  var iso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+  if(!match && !iso.test(v)) return v;
+  var date = match ? new Date(Number(match[1])) : new Date(v);
+  return isNaN(date.getTime()) ? v : date.toISOString().slice(0,16).replace('T',' ');
 }
 function fmt(v){
   if(v==null) return '';
@@ -234,7 +235,7 @@ function redraw(){ built.forEach(function(x){ x.tables.forEach(function(t){ t.dr
 var counts = {Critical:0, Warning:0, Good:0, Info:0}; R.forEach(function(r){ counts[r._sev]++; });
 document.getElementById('h1').textContent = P.title || 'Environment Health Report';
 document.getElementById('sub').textContent = [P.domain, 'Generated ' + (P.generated||''), P.collectedBy && ('Collected by ' + P.collectedBy),
-  R.length + ' result(s): ' + counts.Critical + ' error(s), ' + counts.Warning + ' warning(s), ' + counts.Good + ' OK, ' + counts.Info + ' not configured'].filter(Boolean).join(' | ');
+  R.length + ' result(s): ' + counts.Critical + ' error(s), ' + counts.Warning + ' warning(s), ' + counts.Good + ' OK, ' + counts.Info + ' not configured', 'Dates in UTC'].filter(Boolean).join(' | ');
 
 document.getElementById('find').addEventListener('input', function(e){ filter = e.target.value.toLowerCase(); redraw(); });
 document.getElementById('clr').addEventListener('click', function(){ document.getElementById('find').value=''; filter=''; redraw(); });

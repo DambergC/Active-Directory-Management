@@ -48,7 +48,7 @@ end {
     $payload = [ordered]@{
         title       = $Title
         domain      = $domain
-        generated   = (Get-Date).ToString('yyyy-MM-dd HH:mm')
+        generated   = [datetime]::UtcNow.ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture)
         collectedBy = "$env:USERDOMAIN\$env:USERNAME from $env:COMPUTERNAME"
         results     = @($collected | Select-Object Check, Target, Status, Detail, Data)
     }
