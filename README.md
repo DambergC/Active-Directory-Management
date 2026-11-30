@@ -8,13 +8,26 @@ Collection of scripts for Active Directory and Windows administration.
 |---|---|---|
 | [`Create-ADgroupAndGPO.ps1`](Create-ADgroupAndGPO.ps1) | [Create AD groups and GPOs](#create-adgroupandgpops1) | Create per-computer security groups and GPOs. |
 | [`FolderSettings.ps1`](FolderSettings.ps1) | [Back up and restore folder settings](#foldersettingsps1) | Backup and restore NTFS security and SMB shares. |
-| [`Get-EnvironmentHealth.ps1`](Get-EnvironmentHealth.ps1) | [Collect an environment health report](#get-environmenthealthps1) | Read-only AD, server and Configuration Manager checks. |
+| [`Get-EnvironmentHealth.ps1`](Get-EnvironmentHealth.ps1) | [Collect an environment health report](#get-environmenthealthps1) | Orchestrates focused, read-only AD, server and Configuration Manager checks. |
 
 ## Scripts
 
 ### Get-EnvironmentHealth.ps1
 
 Collects a read-only report containing direct and recursively resolved members of Domain Admins, Enterprise Admins and Backup Operators; new server computer objects; gMSA inventory and optional host tests; expiring certificates; Configuration Manager site version and backup messages; fixed-disk free space; last boot time; and privileged logon events.
+
+The entry point loads its checks from the adjacent `checks` directory. Keep that directory with the entry-point script when copying or deploying it. Run `Get-EnvironmentHealth.ps1` to collect the combined report; the component files define the individual checks:
+
+| Component | Check |
+|---|---|
+| `checks/Get-SccmHealth.ps1` | Configuration Manager site version |
+| `checks/Get-BackupHealth.ps1` | Configuration Manager backup status |
+| `checks/Get-CertificateHealth.ps1` | Expiring server certificates |
+| `checks/Get-DiskSpaceHealth.ps1` | Fixed-disk capacity |
+| `checks/Get-GmsaHealth.ps1` | gMSA inventory and optional host tests |
+| `checks/Get-PrivilegedAccountHealth.ps1` | Privileged-group membership and logons |
+| `checks/Get-ServerInventoryHealth.ps1` | Recently created server accounts |
+| `checks/Get-ServerRebootHealth.ps1` | Server last-boot time |
 
 #### Prerequisites
 
@@ -61,6 +74,14 @@ Create the report directory first and restrict access to the resulting file: mem
 - SCCM backup reports success message 5035 and subsequent warning/error status messages from `SMS_SITE_BACKUP` within the lookback. `OK` indicates a recent success message with no later warning/error in that window, not that a later backup completed or that a restore will work. Other backup products and SQL-only backups are not checked. See [Microsoft's status-message reference](https://learn.microsoft.com/en-us/intune/configmgr/develop/reference/core/servers/manage/sms_statusmessage-server-wmi-class).
 - Logons include event 4624 when the target SID matches a currently resolved member of the three groups, plus **all** event 4672 special-privilege assignments, including service and system accounts. Event 4672 can be correlated with 4624 via `LogonId` on the same host. Group membership at the time of an event, other privileged groups, events on unlisted hosts, missing audit policy and expired logs are not covered. Results can be large.
 - Disk checks cover fixed logical disks only, not unmounted volumes or network shares. Last boot time is informational, not an uptime alert.
+
+#### Recommended future checks
+
+- **Active Directory health:** replication failures and latency, DNS registration and resolution, domain-controller availability, SYSVOL/NETLOGON replication, and time synchronization.
+- **Privileged access:** membership in additional delegated/admin groups, local Administrators membership on critical servers, stale or dormant privileged accounts, and service-account privilege exposure. Interpret findings against your approved role model.
+- **Certificate health:** trust-chain and revocation status, certificate template/CA health, and certificates outside `LocalMachine\My`.
+- **Backup and recovery:** checks for non-Configuration Manager workloads, backup-job outcomes, off-site/immutable copy status, and scheduled restore tests. A successful job alone does not demonstrate recoverability.
+- **Server operations:** patch/update compliance, critical Windows services, event-log capacity/forwarding, and capacity trends in addition to the current disk threshold snapshot.
 
 For full help, run `Get-Help .\Get-EnvironmentHealth.ps1 -Full`.
 
