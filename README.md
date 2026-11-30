@@ -328,7 +328,7 @@ Renders the results from `Get-EnvironmentHealth.ps1` as one self-contained, offl
 
 Parameters: `InputObject` (pipeline), `InputPath` (JSON from `ConvertTo-Json -Depth 10`), `OutputPath` (default `.\EnvironmentHealthDashboard.html`) and `Title`. Report data is embedded as inert JSON and rendered with `textContent`. The file can contain sensitive membership and host data; restrict access to it.
 
-Dates in the Windows PowerShell 5.1 JSON `/Date(...)/` format are displayed in UTC in the dashboard. `LastLogonDate` is based on the replicated `lastLogonTimestamp`, so it is approximate rather than the precise most recent logon. To find the latest logon across domain controllers, query the non-replicated `lastLogon` on each DC.
+Account `LastLogonDate` and `PasswordLastSet` values are returned as ISO 8601 UTC strings (for example `2026-11-24T08:38:37.8320000Z`), including in JSON exports from Windows PowerShell 5.1. Missing dates remain null. The dashboard also supports legacy `/Date(...)/` values in older reports. After updating the scripts and the `templates` directory, rerun the report and regenerate the HTML; existing exported files are not changed automatically. `LastLogonDate` is based on the replicated `lastLogonTimestamp`, so it is approximate rather than the precise most recent logon. To find the latest logon across domain controllers, query the non-replicated `lastLogon` on each DC.
 
 #### Dashboard setup
 
