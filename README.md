@@ -9,6 +9,7 @@ Collection of scripts for Active Directory and Windows administration.
 | [`Create-ADgroupAndGPO.ps1`](Create-ADgroupAndGPO.ps1) | [Create AD groups and GPOs](#create-adgroupandgpops1) | Create per-computer security groups and GPOs. |
 | [`FolderSettings.ps1`](FolderSettings.ps1) | [Back up and restore folder settings](#foldersettingsps1) | Backup and restore NTFS security and SMB shares. |
 | [`Get-EnvironmentHealth.ps1`](Get-EnvironmentHealth.ps1) | [Collect an environment health report](#get-environmenthealthps1) | Orchestrates focused, read-only AD, server and Configuration Manager checks. |
+| [`New-EnvironmentHealthDashboard.ps1`](New-EnvironmentHealthDashboard.ps1) | [Render the health report as an HTML dashboard](#new-environmenthealthdashboardps1) | Turns `Get-EnvironmentHealth.ps1` results into an offline, dark-themed dashboard. |
 
 ## Scripts
 
@@ -91,6 +92,17 @@ Create the report directory first and restrict access to the resulting file: mem
 - **Server operations:** patch/update compliance, critical Windows services, event-log capacity/forwarding, and capacity trends in addition to the current disk threshold snapshot.
 
 For full help, run `Get-Help .\Get-EnvironmentHealth.ps1 -Full`.
+
+### New-EnvironmentHealthDashboard.ps1
+
+Renders the results from `Get-EnvironmentHealth.ps1` as one self-contained, offline HTML file styled like [windows-security-health-dashboard](https://github.com/DambergC/windows-security-health-dashboard): status cards, an attention-items table, tabs per check group (privileged access, security posture, gMSA, Configuration Manager, servers), sortable tables, find-in-page (`/`), a row detail dialog and print/PDF. It makes no changes to AD or servers and only writes the output file. Keep the `templates` directory next to the script.
+
+```powershell
+.\Get-EnvironmentHealth.ps1 -Servers 'srv01' | .\New-EnvironmentHealthDashboard.ps1 -OutputPath C:\Reports\health.html
+.\New-EnvironmentHealthDashboard.ps1 -InputPath C:\Reports\environment-health.json -OutputPath C:\Reports\health.html
+```
+
+Parameters: `InputObject` (pipeline), `InputPath` (JSON from `ConvertTo-Json -Depth 10`), `OutputPath` (default `.\EnvironmentHealthDashboard.html`) and `Title`. Report data is embedded as inert JSON and rendered with `textContent`. The file can contain sensitive membership and host data; restrict access to it.
 
 ### Create-ADgroupAndGPO.ps1
 
