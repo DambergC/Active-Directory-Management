@@ -104,6 +104,39 @@ Renders the results from `Get-EnvironmentHealth.ps1` as one self-contained, offl
 
 Parameters: `InputObject` (pipeline), `InputPath` (JSON from `ConvertTo-Json -Depth 10`), `OutputPath` (default `.\EnvironmentHealthDashboard.html`) and `Title`. Report data is embedded as inert JSON and rendered with `textContent`. The file can contain sensitive membership and host data; restrict access to it.
 
+#### Dashboard setup
+
+1. **Prepare a management host.** Use a domain-joined Windows computer with Windows PowerShell 5.1 or later and the ActiveDirectory RSAT module (`Add-WindowsCapability -Online -Name Rsat.ActiveDirectory.DS-LDS.Tools~~~~0.0.1.0` on Windows 10/11, or `Install-WindowsFeature RSAT-AD-PowerShell` on Windows Server). Rendering the dashboard itself needs no module and no network access.
+2. **Copy the files.** Clone or download this repository and keep these items together in one folder, for example `C:\Scripts\HealthDashboard`: `Get-EnvironmentHealth.ps1`, `New-EnvironmentHealthDashboard.ps1`, the `checks` directory and the `templates` directory.
+3. **Allow the scripts to run.** Unblock the files and, if needed, permit local scripts for your user:
+
+   ```powershell
+   Get-ChildItem C:\Scripts\HealthDashboard -Recurse -File | Unblock-File
+   Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+   ```
+
+4. **Create a protected output folder.** The report contains membership and host data; grant access only to administrators (for example `C:\Reports`, with inheritance removed and access limited to your admin group).
+5. **Generate the dashboard.**
+
+   ```powershell
+   cd C:\Scripts\HealthDashboard
+   .\Get-EnvironmentHealth.ps1 -Servers 'srv01' -LogServers 'dc01' |
+       .\New-EnvironmentHealthDashboard.ps1 -OutputPath C:\Reports\health.html
+   Invoke-Item C:\Reports\health.html
+   ```
+
+6. **Open and share carefully.** The HTML file is self-contained and works offline in any modern browser; press `/` to search, click a row for details, and use print for a PDF.
+7. **Optional: refresh on a schedule.** Run as an account with the read access listed in the prerequisites above (ideally a gMSA):
+
+   ```powershell
+   $action  = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-NoProfile -ExecutionPolicy Bypass -Command "cd C:\Scripts\HealthDashboard; .\Get-EnvironmentHealth.ps1 -Servers srv01 -LogServers dc01 | .\New-EnvironmentHealthDashboard.ps1 -OutputPath C:\Reports\health.html"'
+   $trigger = New-ScheduledTaskTrigger -Daily -At 06:00
+   Register-ScheduledTask -TaskName 'Environment Health Dashboard' -Action $action -Trigger $trigger `
+       -User 'CORP\gmsa-health$' -LogonType Password -RunLevel Limited
+   ```
+
+   Using a gMSA requires `-LogonType Password` with the gMSA principal and no stored password; the account needs the "Log on as a batch job" right.
+
 ### Create-ADgroupAndGPO.ps1
 
 Creates one global security group and one GPO per computer found in a given OU (including nested OUs). The GPO adds the group to a local group on the computer — `Administrators` by default, or `Remote Desktop Users`, `Users`, or any custom local group via `-LocalGroup` — using Group Policy Preferences. The GPO is security-filtered so it only applies to that specific computer and is linked to the computer's OU. Domain controllers are excluded.
