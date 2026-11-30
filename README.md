@@ -28,6 +28,8 @@ The entry point loads its checks from the adjacent `checks` directory. Keep that
 | `checks/Get-PrivilegedAccountHealth.ps1` | Privileged-group membership and logons |
 | `checks/Get-ServerInventoryHealth.ps1` | Recently created server accounts |
 | `checks/Get-ServerRebootHealth.ps1` | Server last-boot time |
+| `checks/Get-SecurityPostureHealth.ps1` | Quick security-hygiene checks: krbtgt age, built-in Administrator, stale accounts, weak account flags, Kerberoasting/AS-REP exposure, unconstrained delegation, password policy, AD Recycle Bin |
+| `checks/Write-HealthLog.ps1` | Run log helpers (file logging and retention) |
 
 #### Prerequisites
 
@@ -64,6 +66,11 @@ Create the report directory first and restrict access to the resulting file: mem
 | `LogonDays` | 1 | Security event lookback in days. |
 | `BackupMaxAgeDays` | 2 | Lookback for Configuration Manager backup status messages. |
 | `DiskFreePercent` | 20 | Warn when a fixed logical disk has strictly less than this percentage free. |
+| `StaleDays` | 90 | Enabled users/computers with no logon for this many days are reported as stale. |
+| `KrbtgtMaxAgeDays` | 180 | Warn when the krbtgt password is older than this. |
+| `MinPasswordLength` | 12 | Minimum acceptable default-domain-policy password length. |
+| `LogPath` | `.\Logs` next to the script | Directory for timestamped `EnvironmentHealth_*.log` files (one line per result plus run start/finish). Pass an empty string to disable logging. |
+| `LogRetentionDays` | 30 | Log files older than this are deleted at the start of each run. |
 
 #### Scope and interpretation
 
