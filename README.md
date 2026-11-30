@@ -214,6 +214,94 @@ Create the report directory first and restrict access to the resulting file: mem
 | `LogPath` | `.\Logs` next to the script | Directory for timestamped `EnvironmentHealth_*.log` files (one line per result plus run start/finish). Pass an empty string to disable logging. |
 | `LogRetentionDays` | 30 | Log files older than this are deleted at the start of each run. |
 
+#### Optional test certificate and gMSA setup
+
+**Neither a test certificate nor a new gMSA is required to run the report.** The certificate check inspects existing certificates on `Servers`; it does not create, enroll or bind any certificates. The script runs under the current user, which needs the permissions in the prerequisites. It inventories existing gMSAs in AD even without `GmsaTests`; individual host tests are `NotConfigured` unless explicitly supplied. WinRM over the default HTTP transport does not require a certificate.
+
+The following examples modify the environment. Use a disposable lab or obtain approval first; replace all example names and paths. Do not create test objects or alter a production KDS configuration solely to run the report.
+
+##### Optional: test the certificate check
+
+On a **lab member server**, in an elevated Windows PowerShell session, create a short-lived self-signed certificate in the store checked for expiration:
+
+```powershell
+$cert = New-SelfSignedCertificate -Type Custom -Subject 'CN=EnvironmentHealth-Test-Only' `
+    -CertStoreLocation 'Cert:\LocalMachine\My' `
+    -NotAfter (Get-Date).AddDays(7)
+$cert | Select-Object Subject, Thumbprint, NotAfter
+```
+
+Save the thumbprint to identify this exact certificate later. Do not bind it to a service, trust it as a root, export its private key or use it for production authentication. It will normally produce an **expiry warning** with the default 60-day window and a **trust/revocation warning** because it is self-signed; these are expected and do not demonstrate that a production CA or revocation endpoint works.
+
+From the report collector, replace the server name and find the test certificate in the results:
+
+```powershell
+$report = .\Get-EnvironmentHealth.ps1 -Servers 'labserver.corp.example.com'
+$report | Where-Object { $_.Check -in @('Certificates', 'Certificate trust and revocation') } |
+    Format-List Check, Target, Status, Detail, Data
+```
+
+After testing, remove **only the certificate you created**, on that same lab server. Replace the placeholder with its recorded thumbprint and verify the displayed certificate before removal:
+
+```powershell
+$thumbprint = 'PASTE-THE-RECORDED-THUMBPRINT'
+$testCert = Get-Item -LiteralPath "Cert:\LocalMachine\My\$thumbprint" -ErrorAction Stop
+$testCert | Format-List Subject, Thumbprint, NotAfter
+Remove-Item -LiteralPath $testCert.PSPath -Confirm
+```
+
+This removes the certificate from `LocalMachine\My`; it does not revoke a certificate or remove anything from a trust store.
+
+##### Optional: create and test a gMSA
+
+Use an existing approved gMSA where possible. Create a new one only if an approved workload needs it, for example to run a scheduled report. Creating it requires appropriate delegated AD permissions, the ActiveDirectory RSAT module, a domain-joined host and a usable KDS root key. Verify the forest/domain and host prerequisites in [Microsoft's gMSA guidance](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/group-managed-service-accounts/group-managed-service-accounts/manage-group-managed-service-accounts).
+
+On a DC or AD management host, first check for an existing KDS root key:
+
+```powershell
+Get-KdsRootKey
+```
+
+If none exists, consult the AD administrators before creating one: it is forest-wide infrastructure, not a per-account test object. **Only if approved and no usable key exists**, an AD administrator can create one on a DC:
+
+```powershell
+Add-KdsRootKey -EffectiveImmediately
+```
+
+Follow [Microsoft's KDS root-key procedure](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/group-managed-service-accounts/group-managed-service-accounts/create-the-key-distribution-services-kds-root-key); despite the parameter name, allow replication and the documented safety interval (up to 10 hours). Do not backdate the key in production. An existing key must also be usable and replicated to the relevant DCs.
+
+For a **new outbound-only report account**, run the following from the AD management host after approval. `labserver` is the computer that will run or test the gMSA; only that computer is granted managed-password retrieval here. The gMSA name must be unique in the forest.
+
+```powershell
+Import-Module ActiveDirectory
+$hostComputer = Get-ADComputer -Identity 'labserver' -ErrorAction Stop
+New-ADServiceAccount -Name 'gmsa-health' `
+    -DNSHostName 'gmsa-health.corp.example.com' `
+    -RestrictToOutboundAuthenticationOnly `
+    -PrincipalsAllowedToRetrieveManagedPassword $hostComputer
+```
+
+After AD replication, sign in **locally on the authorized host** and run the following in elevated Windows PowerShell with the ActiveDirectory RSAT module installed:
+
+```powershell
+Import-Module ActiveDirectory
+Install-ADServiceAccount -Identity 'gmsa-health'
+Test-ADServiceAccount -Identity 'gmsa-health'
+```
+
+`True` confirms that this host can use the account; a failure requires investigation of KDS readiness, AD replication, host authorization, DNS and connectivity. Grant the gMSA only the AD, event-log, WinRM/CIM, file and other access required by the chosen report checks; password retrieval permission does not grant those rights. To schedule the report, use the [dashboard scheduled-task example](#dashboard-setup), grant **Log on as a batch job** on the reporting host and verify the completed task and output. A working `Test-ADServiceAccount` result alone does not prove that the report's permissions are sufficient.
+
+To include the installed account in the report's optional host test, run from the collector:
+
+```powershell
+$report = .\Get-EnvironmentHealth.ps1 `
+    -GmsaTests @{ 'labserver.corp.example.com' = @('gmsa-health') }
+$report | Where-Object { $_.Check -eq 'gMSA test' } |
+    Format-List Check, Target, Status, Detail
+```
+
+The remote host needs the AD module and access to a DC. A WinRM second-hop authentication restriction can make the report's remote test fail even if the local test succeeds; investigate authentication and permissions rather than enabling unrestricted delegation.
+
 #### Scope and interpretation
 
 - Baseline group checks cover the current domain's Domain Admins and built-in Backup Operators and the forest root's Enterprise Admins. `AdditionalPrivilegedGroups` are resolved in the current domain. Privileged-account findings flag stale/missing replicated logon timestamps and user accounts with SPNs for review; they are not a substitute for an approved role model or a verdict that membership is unauthorized. Local Administrators results are inventories, not policy comparisons.
