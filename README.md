@@ -33,6 +33,7 @@ The entry point loads its checks from the adjacent `checks` directory. Keep that
 | `checks/Get-ServerRebootHealth.ps1` | Server last-boot time |
 | `checks/Get-ServerOperationsHealth.ps1` | Pending Windows updates, critical services, event-log capacity and event collectors |
 | `checks/Get-SecurityPostureHealth.ps1` | Quick security-hygiene checks: krbtgt age, built-in Administrator, stale accounts, weak account flags, Kerberoasting/AS-REP exposure, unconstrained delegation, password policy, AD Recycle Bin |
+| `checks/Format-HealthDate.ps1` | Report timestamp formatting |
 | `checks/Write-HealthLog.ps1` | Run log helpers (file logging and retention) |
 
 #### Prerequisites
@@ -183,7 +184,7 @@ $report | Where-Object { $_.Check -eq 'Privileged logons' } | Select-Object -Exp
 $report | ConvertTo-Json -Depth 10 | Set-Content -Encoding UTF8 'C:\Reports\environment-health.json'
 ```
 
-Create the report directory first and restrict access to the resulting file: membership, hostnames and security events can be sensitive. Omit optional targets to skip those checks; skipped checks are reported as `NotConfigured`, not as healthy. Each result has `Check`, `Target`, `Status`, `Detail` and a `Data` array. `Warning` means an observed threshold or backup condition needs review, `Error` means collection failed, and `Partial` means logon matching may be incomplete. An AD initialization failure stops the script; individual check failures are returned as results. Empty `Data` is not proof of health if the status is not `OK`.
+Create the report directory first and restrict access to the resulting file: membership, hostnames and security events can be sensitive. Omit optional targets to skip those checks; skipped checks are reported as `NotConfigured`, not as healthy. Each result has `Check`, `Target`, `Status`, `Detail` and a `Data` array. Report date fields and log timestamps use **UTC** in `yyyy-MM-dd HH:mm` (24-hour clock); seconds are omitted, not rounded. Calculations and capacity-history files retain their original precision. Timestamps embedded in externally supplied event messages are not reformatted. `Warning` means an observed threshold or backup condition needs review, `Error` means collection failed, and `Partial` means collection may be incomplete. An AD initialization failure stops the script; individual check failures are returned as results. Empty `Data` is not proof of health if the status is not `OK`.
 
 | Parameter | Default | Description |
 |---|---|---|
@@ -315,6 +316,14 @@ The remote host needs the AD module and access to a DC. A WinRM second-hop authe
 - Windows Server Backup checks inspect the operational log only; they do not discover arbitrary backup products. Off-site/immutable-copy status and scheduled restore-test evidence are always `NotConfigured` until a product-specific integration is added. Successful job events do not demonstrate recoverability.
 - Pending Windows updates are queried from each host's configured update source and are not compared with an approved patch baseline. Event collector checks inventory Wecsvc and configured subscriptions; they do not prove every source forwards the required channels. Disk trends require repeated runs using the same protected `CapacityHistoryPath`.
 
+#### Checks to consider later
+
+- DFS-R SYSVOL backlog and consistency, including GPO contents and versions across DCs.
+- Delegated AD permissions and privileged ACLs compared with an approved role model.
+- Fine-grained password policy coverage, unexpected exceptions and effective policies.
+- Backup-product-specific off-site/immutable-copy evidence and scheduled restore-test results.
+- End-to-end event forwarding checks for expected sources, subscriptions and delivery freshness.
+
 For full help, run `Get-Help .\Get-EnvironmentHealth.ps1 -Full`.
 
 ### New-EnvironmentHealthDashboard.ps1
@@ -328,7 +337,7 @@ Renders the results from `Get-EnvironmentHealth.ps1` as one self-contained, offl
 
 Parameters: `InputObject` (pipeline), `InputPath` (JSON from `ConvertTo-Json -Depth 10`), `OutputPath` (default `.\EnvironmentHealthDashboard.html`) and `Title`. Report data is embedded as inert JSON and rendered with `textContent`. The file can contain sensitive membership and host data; restrict access to it.
 
-Account `LastLogonDate` and `PasswordLastSet` values are returned as ISO 8601 UTC strings (for example `2026-11-24T08:38:37.8320000Z`), including in JSON exports from Windows PowerShell 5.1. Missing dates remain null. The dashboard also supports legacy `/Date(...)/` values in older reports. After updating the scripts and the `templates` directory, rerun the report and regenerate the HTML; existing exported files are not changed automatically. `LastLogonDate` is based on the replicated `lastLogonTimestamp`, so it is approximate rather than the precise most recent logon. To find the latest logon across domain controllers, query the non-replicated `lastLogon` on each DC.
+Report dates, including `LastLogonDate` and `PasswordLastSet`, use UTC `yyyy-MM-dd HH:mm` strings (for example `2026-11-24 08:38`), including in JSON exports from Windows PowerShell 5.1. Missing dates remain null. The dashboard also formats legacy `/Date(...)/` and ISO 8601 values in older reports. After updating the scripts and the `templates` directory, rerun the report and regenerate the HTML; existing exported files are not changed automatically. `LastLogonDate` is based on the replicated `lastLogonTimestamp`, so it is approximate rather than the precise most recent logon. To find the latest logon across domain controllers, query the non-replicated `lastLogon` on each DC.
 
 #### Dashboard setup
 

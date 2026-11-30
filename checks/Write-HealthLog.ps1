@@ -15,7 +15,8 @@ function Write-HealthLog {
         [ValidateSet('INFO', 'WARN', 'ERROR')] [string] $Level = 'INFO'
     )
     if (-not $script:HealthLogFile) { return }
-    $line = '{0:yyyy-MM-dd HH:mm:ss} [{1}] [{2}\{3}] {4}' -f (Get-Date), $Level, $env:USERDOMAIN, $env:USERNAME, $Message
+    $stamp = [datetime]::UtcNow.ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture)
+    $line = '{0} [{1}] [{2}\{3}] {4}' -f $stamp, $Level, $env:USERDOMAIN, $env:USERNAME, $Message
     try {
         Add-Content -Path $script:HealthLogFile -Value $line -Encoding UTF8 -ErrorAction Stop
     } catch {

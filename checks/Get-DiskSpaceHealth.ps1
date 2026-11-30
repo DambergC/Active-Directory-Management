@@ -58,8 +58,8 @@ function Get-DiskSpaceHealth {
                             $change = [double]$disk.FreePercent - [double]$prior[0].FreePercent
                             [pscustomobject]@{
                                 DeviceID = $disk.DeviceID
-                                PreviousObservedAt = $prior[0].ObservedAt
-                                CurrentObservedAt = $now
+                                PreviousObservedAt = Format-HealthDate ([datetimeoffset]$prior[0].ObservedAt)
+                                CurrentObservedAt = Format-HealthDate $now
                                 PreviousFreePercent = [double]$prior[0].FreePercent
                                 CurrentFreePercent = [double]$disk.FreePercent
                                 ChangePercentagePoints = [math]::Round($change, 2)

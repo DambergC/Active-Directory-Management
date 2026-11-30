@@ -73,6 +73,7 @@ function Add-Result {
 }
 
 . (Join-Path (Join-Path $PSScriptRoot 'checks') 'Write-HealthLog.ps1')
+. (Join-Path (Join-Path $PSScriptRoot 'checks') 'Format-HealthDate.ps1')
 try {
     Initialize-HealthLog -LogPath $LogPath -RetentionDays $LogRetentionDays
 } catch {

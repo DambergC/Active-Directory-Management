@@ -44,7 +44,7 @@ function Get-DirectoryHealth {
                     [pscustomobject]@{
                         Type = 'Failure'
                         Partner = $failure.Partner
-                        FirstFailureTime = $failure.FirstFailureTime
+                        FirstFailureTime = Format-HealthDate $failure.FirstFailureTime
                         FailureCount = $failure.FailureCount
                         ErrorCode = $failure.LastError
                     }
@@ -54,7 +54,7 @@ function Get-DirectoryHealth {
                         Type = 'Replication partner'
                         Partner = $partner.Partner
                         Partition = $partner.Partition
-                        LastReplicationSuccess = $partner.LastReplicationSuccess
+                        LastReplicationSuccess = Format-HealthDate $partner.LastReplicationSuccess
                         LastReplicationResult = $partner.LastReplicationResult
                     }
                 }
@@ -93,7 +93,7 @@ function Get-DirectoryHealth {
             $dfsr = @(Get-CimInstance -ComputerName $hostName -ClassName Win32_Service -Filter "Name='DFSR'" -ErrorAction Stop)
             if ($dfsr.Count -ne 1) { throw 'The DFS Replication service was not found.' }
             $status = if ($dfsr[0].State -ne 'Running' -or $replication.Count -gt 0) { 'Warning' } else { 'OK' }
-            Add-Result 'SYSVOL DFS Replication' $hostName $status "DFSR state: $($dfsr[0].State); $($replication.Count) warning/error event(s) in the last 7 days. This does not measure replication backlog." @($replication | Select-Object TimeCreated, Id, LevelDisplayName, Message)
+            Add-Result 'SYSVOL DFS Replication' $hostName $status "DFSR state: $($dfsr[0].State); $($replication.Count) warning/error event(s) in the last 7 days. This does not measure replication backlog." @($replication | Select-Object @{ Name = 'TimeCreated'; Expression = { Format-HealthDate $_.TimeCreated } }, Id, LevelDisplayName, Message)
         } catch {
             if ($_.FullyQualifiedErrorId -match '^NoMatchingEventsFound') {
                 try {
@@ -117,7 +117,7 @@ function Get-DirectoryHealth {
             $offset = [math]::Abs(($remoteTime - $collectorTime).TotalMinutes)
             $status = if ($services[0].State -ne 'Running' -or $offset -gt $TimeOffsetMinutes) { 'Warning' } else { 'OK' }
             Add-Result 'Time synchronization' $hostName $status "W32Time state: $($services[0].State); UTC clock offset from collector: $([math]::Round($offset, 2)) minute(s), threshold $TimeOffsetMinutes." @(
-                [pscustomobject]@{ ServiceState = $services[0].State; RemoteTimeUtc = $remoteTime; CollectorTimeUtc = $collectorTime; OffsetMinutes = [math]::Round($offset, 2) })
+                [pscustomobject]@{ ServiceState = $services[0].State; RemoteTimeUtc = Format-HealthDate $remoteTime; CollectorTimeUtc = Format-HealthDate $collectorTime; OffsetMinutes = [math]::Round($offset, 2) })
         } catch {
             Add-Result 'Time synchronization' $hostName 'Error' $_.Exception.Message
         }

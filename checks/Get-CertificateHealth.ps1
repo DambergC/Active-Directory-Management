@@ -17,9 +17,9 @@ function Get-CertificateHealth {
                 Get-ChildItem Cert:\LocalMachine\My -ErrorAction Stop |
                     Where-Object { $_.NotAfter -lt $Until } |
                     Select-Object Subject, Thumbprint, NotBefore, NotAfter, Issuer
-            })
+            } | Select-Object Subject, Thumbprint, @{ Name = 'NotBefore'; Expression = { Format-HealthDate $_.NotBefore } }, @{ Name = 'NotAfter'; Expression = { Format-HealthDate $_.NotAfter } }, Issuer)
             $status = if ($certs.Count) { 'Warning' } else { 'OK' }
-            Add-Result 'Certificates' $server $status "LocalMachine\My certificates expiring before $($now.AddDays($CertificateDays)); includes expired certificates." $certs
+            Add-Result 'Certificates' $server $status "LocalMachine\My certificates expiring before $(Format-HealthDate $now.AddDays($CertificateDays)) UTC; includes expired certificates." $certs
         } catch {
             Add-Result 'Certificates' $server 'Error' $_.Exception.Message
         }
@@ -50,7 +50,7 @@ function Get-CertificateHealth {
                     }
                 }
                 $findings
-            })
+            } | Select-Object Store, Subject, Thumbprint, @{ Name = 'NotAfter'; Expression = { Format-HealthDate $_.NotAfter } }, ChainValid, ChainStatus)
             $invalid = @($trust | Where-Object { -not $_.ChainValid })
             $status = if ($invalid.Count) { 'Warning' } else { 'OK' }
             Add-Result 'Certificate trust and revocation' $server $status "$($trust.Count) LocalMachine certificates checked across certificate stores; $($invalid.Count) chain or revocation issue(s)." $trust
