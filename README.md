@@ -122,6 +122,8 @@ Renders the results from `Get-EnvironmentHealth.ps1` as one self-contained, offl
 
 Parameters: `InputObject` (pipeline), `InputPath` (JSON from `ConvertTo-Json -Depth 10`), `OutputPath` (default `.\EnvironmentHealthDashboard.html`) and `Title`. Report data is embedded as inert JSON and rendered with `textContent`. The file can contain sensitive membership and host data; restrict access to it.
 
+Dates in the Windows PowerShell 5.1 JSON `/Date(...)/` format are displayed in UTC in the dashboard. `LastLogonDate` is based on the replicated `lastLogonTimestamp`, so it is approximate rather than the precise most recent logon. To find the latest logon across domain controllers, query the non-replicated `lastLogon` on each DC.
+
 #### Dashboard setup
 
 1. **Prepare a management host.** Use a domain-joined Windows computer with Windows PowerShell 5.1 or later and the ActiveDirectory RSAT module (`Add-WindowsCapability -Online -Name Rsat.ActiveDirectory.DS-LDS.Tools~~~~0.0.1.0` on Windows 10/11, or `Install-WindowsFeature RSAT-AD-PowerShell` on Windows Server). Rendering the dashboard itself needs no module and no network access.
