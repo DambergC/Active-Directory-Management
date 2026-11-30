@@ -25,7 +25,16 @@ param(
     [ValidateRange(1, 3650)]
     [int] $BackupMaxAgeDays = 2,
     [ValidateRange(1, 99)]
-    [int] $DiskFreePercent = 20
+    [int] $DiskFreePercent = 20,
+    [ValidateRange(1, 3650)]
+    [int] $StaleDays = 90,
+    [ValidateRange(1, 3650)]
+    [int] $KrbtgtMaxAgeDays = 180,
+    [ValidateRange(1, 128)]
+    [int] $MinPasswordLength = 12,
+    [string] $LogPath = (Join-Path $PSScriptRoot 'Logs'),
+    [ValidateRange(1, 3650)]
+    [int] $LogRetentionDays = 30
 )
 
 $ErrorActionPreference = 'Stop'
@@ -42,7 +51,18 @@ function Add-Result {
         Detail = $Detail
         Data = @($Data)
     })
+    $level = switch ($Status) { 'Error' { 'ERROR' } 'OK' { 'INFO' } default { 'WARN' } }
+    Write-HealthLog -Level $level -Message "$Check | $Target | $Status | $Detail"
 }
+
+. (Join-Path (Join-Path $PSScriptRoot 'checks') 'Write-HealthLog.ps1')
+try {
+    Initialize-HealthLog -LogPath $LogPath -RetentionDays $LogRetentionDays
+} catch {
+    Write-Warning "Logging disabled: $($_.Exception.Message)"
+    $script:HealthLogFile = $null
+}
+Write-HealthLog "Run started. Servers=$($Servers.Count) LogServers=$($LogServers.Count) Sccm=$([bool]$SccmProvider)"
 
 if (($SccmProvider -and -not $SiteCode) -or ($SiteCode -and -not $SccmProvider)) {
     throw 'Specify both -SccmProvider and -SiteCode, or neither.'
@@ -54,6 +74,7 @@ try {
     $forest = Get-ADForest -ErrorAction Stop
     $rootDomain = Get-ADDomain -Identity $forest.RootDomain -ErrorAction Stop
 } catch {
+    Write-HealthLog -Level ERROR -Message "Active Directory initialization failed: $($_.Exception.Message)"
     throw "Active Directory initialization failed: $($_.Exception.Message)"
 }
 
@@ -65,7 +86,8 @@ $checkFiles = @(
     'Get-DiskSpaceHealth.ps1',
     'Get-ServerRebootHealth.ps1',
     'Get-SccmHealth.ps1',
-    'Get-BackupHealth.ps1'
+    'Get-BackupHealth.ps1',
+    'Get-SecurityPostureHealth.ps1'
 )
 foreach ($file in $checkFiles) {
     . (Join-Path (Join-Path $PSScriptRoot 'checks') $file)
@@ -74,6 +96,7 @@ foreach ($file in $checkFiles) {
 $privilegedMembership = Get-PrivilegedAccountMembership -domain $domain -rootDomain $rootDomain
 Get-ServerInventoryHealth -domain $domain -NewServerDays $NewServerDays -now $now
 Get-GmsaHealth -domain $domain -GmsaTests $GmsaTests
+Get-SecurityPostureHealth -domain $domain -StaleDays $StaleDays -KrbtgtMaxAgeDays $KrbtgtMaxAgeDays -MinPasswordLength $MinPasswordLength -now $now
 Get-CertificateHealth -Servers $Servers -CertificateDays $CertificateDays -now $now
 Get-DiskSpaceHealth -Servers $Servers -DiskFreePercent $DiskFreePercent
 Get-ServerRebootHealth -Servers $Servers
@@ -82,4 +105,6 @@ Get-BackupHealth -SccmProvider $SccmProvider -SiteCode $SiteCode -BackupMaxAgeDa
 Get-PrivilegedLogonHealth -LogServers $LogServers -LogonDays $LogonDays -now $now `
     -PrivilegedSids $privilegedMembership.Sids -MembershipComplete $privilegedMembership.MembershipComplete
 
+$summary = $results | Group-Object Status | ForEach-Object { "$($_.Name)=$($_.Count)" }
+Write-HealthLog "Run finished. $($summary -join ' ')"
 $results.ToArray()
