@@ -44,6 +44,124 @@ The entry point loads its checks from the adjacent `checks` directory. Keep that
 - Windows Server Backup event-log checks apply only to hosts explicitly listed in `-BackupServers`; event forwarding checks query collectors explicitly listed in `-EventCollectors`.
 - Permission to read the Security event log on every explicitly specified log server. Relevant audit policies must be enabled and events must still be retained.
 
+#### Firewall requirements: sources and destinations
+
+These requirements apply to **`Get-EnvironmentHealth.ps1`**, not to the unrelated provisioning scripts. The HTML dashboard renderer needs no remote access to display a saved report. The collector is the computer running the report, whether it is a workstation, member server or DC. A monitored member server does not initiate connections back to the collector.
+
+All ports below are **destination ports**. Source ports are normally ephemeral; allow stateful return traffic rather than opening matching inbound ports on the collector. Apply equivalent collector-outbound, destination-inbound and intervening network-firewall rules if those layers restrict traffic. Restrict management rules to the collector's actual source IP (or approved collector addresses), specific destination IPs, and the Domain profile. If NAT is involved, use the source address seen by the destination.
+
+| Source | Destination | Protocol / destination port | Used for / when required |
+|---|---|---|---|
+| Collector | Member servers in `Servers` | TCP 5985 | WinRM: remote CIM disk, boot and service queries; certificate, local Administrators, Windows Update and log-file-size queries. |
+| Collector | Member servers in `Servers` or `LogServers` | TCP 135 **and** dynamic RPC TCP 49152-65535 by default | Remote Event Log: Application/System/Security log metadata and privileged logon events. Enable the service-specific Remote Event Log rules, not a blanket host rule for this entire range. |
+| Collector | DCs discovered in the current domain | TCP 5985 | WinRM: DFSR/W32Time service state and the remote UTC clock. Also needed if a DC is listed in `Servers`. |
+| Collector | DCs discovered in the current domain or listed in `LogServers` | TCP 135 **and** dynamic RPC TCP 49152-65535 by default | Remote Event Log: DFS Replication events and, when selected, privileged logons and log metadata. TCP 135 alone is insufficient. |
+| Collector | DCs serving the current domain, forest root, or other domains whose membership must be resolved | TCP 9389 | Active Directory Web Services (ADWS), used by the ActiveDirectory PowerShell cmdlets, including replication metadata queries. Allow access to the DCs that discovery can select, not just one hard-coded DC. |
+| Collector | Each discovered DC | TCP 445 | SMB access to `\\DC\SYSVOL` and `\\DC\NETLOGON`. |
+| Collector and remote check hosts | Their configured DNS resolvers (often DCs) | UDP and TCP 53 | DC/service discovery, A/SRV lookups and name resolution. The DNS destination need not be the monitored server. |
+| Collector and remote check hosts | Their authentication/DC infrastructure | UDP and TCP 88; UDP/TCP 389 as needed for DC locator/LDAP | Existing domain authentication and discovery prerequisites. Preserve the environment's normal domain-member rules; ADWS on 9389 does not replace them. |
+| Collector | Hosts in `GmsaTests`, `BackupServers`, `CertificateAuthorities`, `EventCollectors`, or `SccmProvider` | TCP 5985 | Optional remote PowerShell/CIM checks. The current SCCM calls use `Get-CimInstance -ComputerName` over WSMan, **not DCOM WMI**. These options alone do not require enabling generic WMI/DCOM firewall rules. |
+| Hosts in `GmsaTests` | Appropriate DCs and DNS resolvers | ADWS TCP 9389 plus normal domain/DNS access above | The remote `Test-ADServiceAccount` check runs on the named host. Firewall access alone does not grant password retrieval rights or solve remoting credential delegation. |
+| Servers being checked for certificate trust | CRL, OCSP and issuer/AIA locations referenced by their certificates | Usually TCP 80/443; TCP 389 for LDAP or TCP 445 for file-share locations if referenced | Outbound chain/revocation retrieval happens **on the target server**, not the collector. Allow only the actual PKI endpoints and ports, including any proxy requirements. |
+| Servers being checked for updates | Their configured WSUS or Microsoft Update endpoints | Usually TCP 8530/8531 for WSUS, or TCP 80/443; use the configured endpoint ports | Windows Update searches run on each target. Preserve the update infrastructure's approved endpoint/proxy rules. |
+| Collector | A file server used for an explicitly configured UNC report, log or capacity-history path | TCP 445 | Only if output/history is stored on a network share instead of a local path. |
+
+The script uses the default WinRM HTTP transport on TCP 5985. Merely opening HTTPS TCP 5986 is **not** sufficient: HTTPS-only environments need an HTTPS listener and corresponding script changes (`Invoke-Command -UseSSL` and SSL CIM sessions). Domain Kerberos authentication protects WinRM message content over HTTP; do not enable Basic authentication, unencrypted messages or broad TrustedHosts entries as a firewall workaround.
+
+Dynamic RPC ranges can be customized; use the destination's actual configured range on intervening firewalls. The built-in host rules constrain RPC to the Event Log service and endpoint mapper. Named-pipe RPC over SMB is not needed for the report's normal TCP Remote Event Log path, so `RemoteEventLogSvc-NP-In-TCP` need not be enabled just for these checks.
+
+This is not a replacement for the domain's existing networking baseline. Kerberos password changes (TCP/UDP 464), domain time synchronization (UDP 123), Global Catalog/LDAPS (TCP 3268/3269/636) and domain-member secure-channel RPC may be required by your environment, but are not extra direct probes made by this report. DC-to-DC AD/DFSR replication rules must already exist; do not open those ports between all member servers to collect replication metadata. The report's time check reads the clock over WinRM, not NTP. Event-forwarding inventory uses WinRM to the collector host; it does not configure event-source-to-collector subscriptions or their firewall rules.
+
+##### Scoped Windows Defender Firewall examples
+
+Run these examples **locally in an elevated PowerShell on the destination server**, or deploy equivalent rules through your approved GPO. They do not configure listeners, start services or grant report permissions. Replace the documentation-only addresses before running:
+
+| Role | Example address | Firewall role |
+|---|---|---|
+| Reporting computer / collector | `192.0.2.10` | Source of management connections |
+| Monitored member server | `192.0.2.20` | Destination for member-server checks |
+| Domain controller | `192.0.2.30` | Destination for DC/AD checks |
+
+**On each monitored member server or DC:** allow WinRM from the collector; enable the two Event Log TCP rules only where the matrix requires remote event access. For a DC use its own IP for `$DestinationIP`, not the member-server example.
+
+```powershell
+$CollectorIP = '192.0.2.10'
+$DestinationIP = '192.0.2.20' # On a DC, replace with that DC's IP, e.g. 192.0.2.30
+
+New-NetFirewallRule -Name 'EnvironmentHealth-WinRM-In' `
+    -DisplayName 'Environment health - WinRM from collector' `
+    -Direction Inbound -Action Allow -Profile Domain `
+    -Protocol TCP -LocalPort 5985 -Service WinRM `
+    -LocalAddress $DestinationIP -RemoteAddress $CollectorIP
+
+Set-NetFirewallRule -Name 'RemoteEventLogSvc-In-TCP', `
+    'RemoteEventLogSvc-RPCSS-In-TCP' `
+    -Enabled True -Profile Domain `
+    -LocalAddress $DestinationIP -RemoteAddress $CollectorIP
+```
+
+**Additionally on each DC:** allow ADWS and SMB from the collector if existing approved rules do not already permit them. DNS, Kerberos and other existing domain rules still apply. Add a gMSA test host as an approved ADWS source if needed; do not allow every member server by default.
+
+```powershell
+$CollectorIP = '192.0.2.10'
+$DestinationIP = '192.0.2.30'
+
+New-NetFirewallRule -Name 'EnvironmentHealth-ADWS-In' `
+    -DisplayName 'Environment health - ADWS from collector' `
+    -Direction Inbound -Action Allow -Profile Domain `
+    -Protocol TCP -LocalPort 9389 -Service ADWS `
+    -LocalAddress $DestinationIP -RemoteAddress $CollectorIP
+
+New-NetFirewallRule -Name 'EnvironmentHealth-SMB-In' `
+    -DisplayName 'Environment health - SYSVOL and NETLOGON from collector' `
+    -Direction Inbound -Action Allow -Profile Domain `
+    -Protocol TCP -LocalPort 445 `
+    -LocalAddress $DestinationIP -RemoteAddress $CollectorIP
+```
+
+The custom `New-NetFirewallRule` examples are one-time setup; inspect existing rules before rerunning. `Set-NetFirewallRule` changes the existing Event Log rules and their scopes, so preserve any other approved monitoring sources when adapting the example. Broader existing allow rules are not narrowed by adding a scoped rule. GPO policy can override local changes; inspect the effective policy and use separate member-server/DC GPO scopes where appropriate. Never disable the firewall or expose management services to public networks.
+
+##### Verify from the reporting computer
+
+Use the **same host and account** that runs the report; replace the names with your member server and DC.
+
+```powershell
+# Member server: WinRM/CIM and RPC Event Log access are independent.
+Test-WSMan srv01
+Get-CimInstance -ComputerName srv01 -ClassName Win32_OperatingSystem -ErrorAction Stop
+Get-WinEvent -ComputerName srv01 -LogName System -MaxEvents 1 -ErrorAction Stop
+
+# DC: test the actual transports used by the report.
+Test-WSMan dc01
+Test-NetConnection dc01 -Port 9389
+Get-ADRootDSE -Server dc01 -ErrorAction Stop
+Test-Path '\\dc01\SYSVOL'
+Test-Path '\\dc01\NETLOGON'
+Get-WinEvent -ComputerName dc01 -LogName 'DFS Replication' -MaxEvents 1 -ErrorAction Stop
+
+# These show the effective Event Log rule scopes on the destination.
+Invoke-Command -ComputerName dc01 -ScriptBlock {
+    Get-Service EventLog, WinRM, ADWS
+    Get-NetFirewallRule -PolicyStore ActiveStore -Name 'RemoteEventLogSvc*' |
+        Select-Object Name, Enabled, Profile, Direction, Action
+    Get-NetFirewallRule -PolicyStore ActiveStore -Name 'RemoteEventLogSvc*' |
+        Get-NetFirewallAddressFilter |
+        Select-Object LocalAddress, RemoteAddress
+}
+```
+
+`Test-NetConnection dc01 -Port 135` succeeding proves only that the RPC endpoint mapper is reachable. If remote `Get-WinEvent` fails with "The RPC server is unavailable" while the following works, inspect the Event Log firewall rules and the negotiated dynamic RPC path:
+
+```powershell
+Invoke-Command -ComputerName dc01 -ScriptBlock {
+    Get-WinEvent -LogName System -MaxEvents 1 -ErrorAction Stop
+}
+```
+
+That command uses WinRM and reads the log locally; it does **not** test or repair the report's direct RPC event queries. An "Access is denied" error instead needs a permissions/authentication investigation. A reachable port alone never proves permissions, listener configuration, audit coverage or report health.
+
+Microsoft references: [AD/domain firewall ports](https://learn.microsoft.com/en-us/troubleshoot/windows-server/active-directory/config-firewall-for-ad-domains-and-trusts) and [WinRM installation and configuration](https://learn.microsoft.com/en-us/windows/win32/winrm/installation-and-configuration-for-windows-remote-management).
+
 #### How to run
 
 ```powershell
