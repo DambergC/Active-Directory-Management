@@ -15,7 +15,7 @@ Collection of scripts for Active Directory and Windows administration.
 
 ### Get-EnvironmentHealth.ps1
 
-Collects a read-only report containing direct and recursively resolved members of Domain Admins, Enterprise Admins and Backup Operators; new server computer objects; gMSA inventory and optional host tests; expiring certificates; Configuration Manager site version and backup messages; fixed-disk free space; last boot time; and privileged logon events.
+Collects a read-only report containing AD replication, DNS, domain-controller, SYSVOL/NETLOGON and time checks; privileged group and local Administrators inventories; stale or service-enabled privileged account findings; certificate expiry, trust and revocation; Windows Server Backup and Configuration Manager backup events; Windows Update, critical service and event-log checks; disk-capacity snapshots and optional trends; gMSA inventory and optional host tests; and privileged logon events.
 
 The entry point loads its checks from the adjacent `checks` directory. Keep that directory with the entry-point script when copying or deploying it. Run `Get-EnvironmentHealth.ps1` to collect the combined report; the component files define the individual checks:
 
@@ -23,12 +23,15 @@ The entry point loads its checks from the adjacent `checks` directory. Keep that
 |---|---|
 | `checks/Get-SccmHealth.ps1` | Configuration Manager site version |
 | `checks/Get-BackupHealth.ps1` | Configuration Manager backup status |
-| `checks/Get-CertificateHealth.ps1` | Expiring server certificates |
-| `checks/Get-DiskSpaceHealth.ps1` | Fixed-disk capacity |
+| `checks/Get-CertificateHealth.ps1` | Certificate expiry, chain/revocation, CA service and expected template publication |
+| `checks/Get-DirectoryHealth.ps1` | Domain-controller availability, replication, DNS registration, SYSVOL/NETLOGON and time |
+| `checks/Get-DiskSpaceHealth.ps1` | Fixed-disk capacity and optional capacity trends |
 | `checks/Get-GmsaHealth.ps1` | gMSA inventory and optional host tests |
 | `checks/Get-PrivilegedAccountHealth.ps1` | Privileged-group membership and logons |
+| `checks/Get-PrivilegedExposureHealth.ps1` | Stale/service-enabled privileged accounts, additional groups and local Administrators inventory |
 | `checks/Get-ServerInventoryHealth.ps1` | Recently created server accounts |
 | `checks/Get-ServerRebootHealth.ps1` | Server last-boot time |
+| `checks/Get-ServerOperationsHealth.ps1` | Pending Windows updates, critical services, event-log capacity and event collectors |
 | `checks/Get-SecurityPostureHealth.ps1` | Quick security-hygiene checks: krbtgt age, built-in Administrator, stale accounts, weak account flags, Kerberoasting/AS-REP exposure, unconstrained delegation, password policy, AD Recycle Bin |
 | `checks/Write-HealthLog.ps1` | Run log helpers (file logging and retention) |
 
@@ -37,6 +40,8 @@ The entry point loads its checks from the adjacent `checks` directory. Keep that
 - Windows PowerShell 5.1 or later on a domain-connected Windows computer with the ActiveDirectory RSAT module and read access to AD. The script runs in the current user's security context and makes no configuration changes.
 - WinRM/PowerShell remoting and permission to read the LocalMachine certificate store on each server. gMSA tests also require the ActiveDirectory module on each specified host and permission to run `Test-ADServiceAccount` there.
 - Remote CIM/WMI access to each server and the Configuration Manager SMS Provider, including permission to read the site namespace and status messages.
+- For the expanded checks, remote PowerShell/CIM access to the named servers and CA hosts, DNS resolution, the AD replication cmdlets, and permission to read local group membership, Windows Update status and event logs. Online certificate revocation checks require the target to reach the relevant CRL/OCSP endpoints.
+- Windows Server Backup event-log checks apply only to hosts explicitly listed in `-BackupServers`; event forwarding checks query collectors explicitly listed in `-EventCollectors`.
 - Permission to read the Security event log on every explicitly specified log server. Relevant audit policies must be enabled and events must still be retained.
 
 #### How to run
@@ -45,6 +50,12 @@ The entry point loads its checks from the adjacent `checks` directory. Keep that
 $report = .\Get-EnvironmentHealth.ps1 `
     -Servers 'srv01.corp.example.com', 'srv02.corp.example.com' `
     -LogServers 'dc01.corp.example.com', 'dc02.corp.example.com', 'srv01.corp.example.com' `
+    -EventCollectors 'wec01.corp.example.com' `
+    -BackupServers 'backup01.corp.example.com' `
+    -AdditionalPrivilegedGroups 'Server Admins','PKI Admins' `
+    -CertificateAuthorities 'ca01.corp.example.com' `
+    -ExpectedCertificateTemplates 'Corp-Workstation','Corp-Server' `
+    -CapacityHistoryPath 'C:\ProgramData\EnvironmentHealth\capacity.json' `
     -GmsaTests @{ 'srv01.corp.example.com' = @('svcApp') } `
     -SccmProvider 'sccm01.corp.example.com' -SiteCode 'ABC'
 
@@ -58,15 +69,27 @@ Create the report directory first and restrict access to the resulting file: mem
 
 | Parameter | Default | Description |
 |---|---|---|
-| `Servers` | None | Explicit critical servers for certificates, disks and boot times. |
+| `Servers` | None | Explicit critical servers for certificates, disks, boot times, local Administrators, Windows updates, services and event logs. |
 | `LogServers` | None | Computers whose local Security logs are queried; include all relevant DCs and servers. |
+| `EventCollectors` | None | Windows Event Collector hosts whose Wecsvc state and subscription inventory are checked. |
+| `BackupServers` | None | Hosts whose Windows Server Backup operational events are checked. |
+| `AdditionalPrivilegedGroups` | None | Additional domain groups to inventory for effective membership and privileged account exposure. |
+| `CertificateAuthorities` | None | CA hosts whose CertSvc service state is checked. |
+| `ExpectedCertificateTemplates` | None | Template names expected to be published by at least one enterprise CA. |
 | `GmsaTests` | None | Hashtable of host names to arrays of installed gMSA names to test on those hosts. |
 | `SccmProvider`, `SiteCode` | None | SMS Provider host and three-character site code; provide both or neither. |
 | `NewServerDays` | 30 | Lookback for server computer-object creation. |
 | `CertificateDays` | 60 | Report certificates expiring in fewer than this many days, including expired certificates. |
 | `LogonDays` | 1 | Security event lookback in days. |
-| `BackupMaxAgeDays` | 2 | Lookback for Configuration Manager backup status messages. |
+| `BackupMaxAgeDays` | 2 | Lookback for Configuration Manager status messages and Windows Server Backup events. |
+| `ReplicationMaxAgeHours` | 24 | Maximum age for successful AD replication partner metadata. |
+| `TimeOffsetMinutes` | 5 | Maximum absolute DC clock offset from the report collector. |
 | `DiskFreePercent` | 20 | Warn when a fixed logical disk has strictly less than this percentage free. |
+| `CriticalServices` | EventLog, LanmanServer, W32Time, Winmgmt, WinRM | Automatic services expected to be running on each `Servers` target. |
+| `EventLogMaxPercent` | 90 | Warn when Application, System or Security log files reach this percentage of configured maximum. |
+| `CapacityHistoryPath` | None | Optional local JSON history file for disk trend comparisons; protect it like other report data. |
+| `CapacityTrendDays` | 7 | Minimum sample age for a disk capacity trend comparison. |
+| `CapacityTrendDropPercent` | 10 | Warn when free capacity drops by at least this many percentage points over the trend interval. |
 | `StaleDays` | 90 | Enabled users/computers with no logon for this many days are reported as stale. |
 | `KrbtgtMaxAgeDays` | 180 | Warn when the krbtgt password is older than this. |
 | `MinPasswordLength` | 12 | Minimum acceptable default-domain-policy password length. |
@@ -75,27 +98,22 @@ Create the report directory first and restrict access to the resulting file: mem
 
 #### Scope and interpretation
 
-- Group checks cover the current domain's Domain Admins and built-in Backup Operators and the forest root's Enterprise Admins. Membership is resolved at report time; foreign principals or inaccessible domains can prevent recursive resolution. Review both direct and effective entries; a failure makes the logon check `Partial`.
+- Baseline group checks cover the current domain's Domain Admins and built-in Backup Operators and the forest root's Enterprise Admins. `AdditionalPrivilegedGroups` are resolved in the current domain. Privileged-account findings flag stale/missing replicated logon timestamps and user accounts with SPNs for review; they are not a substitute for an approved role model or a verdict that membership is unauthorized. Local Administrators results are inventories, not policy comparisons.
+- Directory health checks use AD replication failure and partner metadata, LDAP rootDSE reachability, DNS A/SRV records, SYSVOL/NETLOGON path access, DFS Replication warnings/errors, and the time difference between each DC and the report collector. Event-log checks do not measure DFS-R backlog or prove SYSVOL consistency; collector clock comparison does not prove the configured domain time hierarchy is correct.
 - New servers are AD computer objects created during the lookback whose `operatingSystem` attribute contains `Server`; stale or missing attributes and other domains are not covered.
 - gMSA inventory is AD configuration, not proof that an account works. `GmsaTests` tests only the named accounts on the named hosts, not every possible host.
-- Certificates are limited to `Cert:\LocalMachine\My` on `Servers`; other stores, user certificates and certificate authorities are not scanned.
+- Expiry reporting remains limited to `Cert:\LocalMachine\My`; chain and online revocation checks enumerate LocalMachine certificate stores. User stores are not scanned. CA checks report CertSvc availability on configured hosts and compare expected template names with enterprise CA publication; they do not validate issuance policy, CA database health or CA certificate lifecycle.
 - SCCM backup reports success message 5035 and subsequent warning/error status messages from `SMS_SITE_BACKUP` within the lookback. `OK` indicates a recent success message with no later warning/error in that window, not that a later backup completed or that a restore will work. Other backup products and SQL-only backups are not checked. See [Microsoft's status-message reference](https://learn.microsoft.com/en-us/intune/configmgr/develop/reference/core/servers/manage/sms_statusmessage-server-wmi-class).
 - Logons include event 4624 when the target SID matches a currently resolved member of the three groups, plus **all** event 4672 special-privilege assignments, including service and system accounts. Event 4672 can be correlated with 4624 via `LogonId` on the same host. Group membership at the time of an event, other privileged groups, events on unlisted hosts, missing audit policy and expired logs are not covered. Results can be large.
 - Disk checks cover fixed logical disks only, not unmounted volumes or network shares. Last boot time is informational, not an uptime alert.
-
-#### Recommended future checks
-
-- **Active Directory health:** replication failures and latency, DNS registration and resolution, domain-controller availability, SYSVOL/NETLOGON replication, and time synchronization.
-- **Privileged access:** membership in additional delegated/admin groups, local Administrators membership on critical servers, stale or dormant privileged accounts, and service-account privilege exposure. Interpret findings against your approved role model.
-- **Certificate health:** trust-chain and revocation status, certificate template/CA health, and certificates outside `LocalMachine\My`.
-- **Backup and recovery:** checks for non-Configuration Manager workloads, backup-job outcomes, off-site/immutable copy status, and scheduled restore tests. A successful job alone does not demonstrate recoverability.
-- **Server operations:** patch/update compliance, critical Windows services, event-log capacity/forwarding, and capacity trends in addition to the current disk threshold snapshot.
+- Windows Server Backup checks inspect the operational log only; they do not discover arbitrary backup products. Off-site/immutable-copy status and scheduled restore-test evidence are always `NotConfigured` until a product-specific integration is added. Successful job events do not demonstrate recoverability.
+- Pending Windows updates are queried from each host's configured update source and are not compared with an approved patch baseline. Event collector checks inventory Wecsvc and configured subscriptions; they do not prove every source forwards the required channels. Disk trends require repeated runs using the same protected `CapacityHistoryPath`.
 
 For full help, run `Get-Help .\Get-EnvironmentHealth.ps1 -Full`.
 
 ### New-EnvironmentHealthDashboard.ps1
 
-Renders the results from `Get-EnvironmentHealth.ps1` as one self-contained, offline HTML file styled like [windows-security-health-dashboard](https://github.com/DambergC/windows-security-health-dashboard): status cards, an attention-items table, tabs per check group (privileged access, security posture, gMSA, Configuration Manager, servers), sortable tables, find-in-page (`/`), a row detail dialog and print/PDF. It makes no changes to AD or servers and only writes the output file. Keep the `templates` directory next to the script.
+Renders the results from `Get-EnvironmentHealth.ps1` as one self-contained, offline HTML file styled like [windows-security-health-dashboard](https://github.com/DambergC/windows-security-health-dashboard): status cards, an attention-items table, tabs per check group (Active Directory, privileged access, certificates, backups, security posture, gMSA, Configuration Manager and server operations), sortable tables, find-in-page (`/`), a row detail dialog and print/PDF. It makes no changes to AD or servers and only writes the output file. Keep the `templates` directory next to the script.
 
 ```powershell
 .\Get-EnvironmentHealth.ps1 -Servers 'srv01' | .\New-EnvironmentHealthDashboard.ps1 -OutputPath C:\Reports\health.html

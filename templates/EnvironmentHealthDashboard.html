@@ -100,11 +100,15 @@ var R = P.results || [];
 var SEV = {OK:'Good', Warning:'Warning', Partial:'Warning', Error:'Critical', NotConfigured:'Info'};
 var CARD = {Good:'Good', Warning:'Warn', Critical:'Bad', Info:'Info'};
 var GROUPS = [
-  ['Privileged access', /^(Domain Admins|Enterprise Admins|Backup Operators|Privileged|Built-in Administrator|krbtgt)/i],
+  ['Active Directory', /(domain controller|ad replication|ad dns|sysvol|netlogon|time synchronization)/i],
+  ['Privileged access', /^(Domain Admins|Enterprise Admins|Backup Operators|Privileged|Local Administrators|Built-in Administrator|krbtgt)/i],
   ['Security posture', /(password|kerberos|delegation|stale|recycle)/i],
+  ['Certificates', /certificate/i],
   ['gMSA', /gmsa/i],
-  ['Configuration Manager', /(sccm|configuration manager|backup)/i],
-  ['Servers', /(certificate|disk|reboot|inventory|server)/i]
+  ['Backups', /(backup|restore)/i],
+  ['Server operations', /(server operations|windows update|critical windows services|event log|event forwarding|disk capacity trend)/i],
+  ['Configuration Manager', /(sccm|configuration manager)/i],
+  ['Servers', /(disk space|last reboot|inventory)/i]
 ];
 function groupOf(c){ for (var i=0;i<GROUPS.length;i++) if (GROUPS[i][1].test(c)) return GROUPS[i][0]; return 'Other'; }
 var order = {Critical:0, Warning:1, Info:2, Good:3};

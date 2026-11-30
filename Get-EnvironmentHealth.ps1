@@ -12,6 +12,11 @@
 param(
     [string[]] $Servers = @(),
     [string[]] $LogServers = @(),
+    [string[]] $EventCollectors = @(),
+    [string[]] $BackupServers = @(),
+    [string[]] $AdditionalPrivilegedGroups = @(),
+    [string[]] $CertificateAuthorities = @(),
+    [string[]] $ExpectedCertificateTemplates = @(),
     [hashtable] $GmsaTests = @{},
     [string] $SccmProvider,
     [ValidatePattern('^[A-Za-z0-9]{3}$')]
@@ -24,8 +29,20 @@ param(
     [int] $LogonDays = 1,
     [ValidateRange(1, 3650)]
     [int] $BackupMaxAgeDays = 2,
+    [ValidateRange(1, 8760)]
+    [int] $ReplicationMaxAgeHours = 24,
+    [ValidateRange(1, 1440)]
+    [int] $TimeOffsetMinutes = 5,
     [ValidateRange(1, 99)]
     [int] $DiskFreePercent = 20,
+    [ValidateRange(1, 100)]
+    [int] $EventLogMaxPercent = 90,
+    [string[]] $CriticalServices = @('EventLog', 'LanmanServer', 'W32Time', 'Winmgmt', 'WinRM'),
+    [string] $CapacityHistoryPath,
+    [ValidateRange(1, 3650)]
+    [int] $CapacityTrendDays = 7,
+    [ValidateRange(1, 99)]
+    [int] $CapacityTrendDropPercent = 10,
     [ValidateRange(1, 3650)]
     [int] $StaleDays = 90,
     [ValidateRange(1, 3650)]
@@ -85,6 +102,9 @@ $checkFiles = @(
     'Get-CertificateHealth.ps1',
     'Get-DiskSpaceHealth.ps1',
     'Get-ServerRebootHealth.ps1',
+    'Get-DirectoryHealth.ps1',
+    'Get-PrivilegedExposureHealth.ps1',
+    'Get-ServerOperationsHealth.ps1',
     'Get-SccmHealth.ps1',
     'Get-BackupHealth.ps1',
     'Get-SecurityPostureHealth.ps1'
@@ -95,13 +115,16 @@ foreach ($file in $checkFiles) {
 
 $privilegedMembership = Get-PrivilegedAccountMembership -domain $domain -rootDomain $rootDomain
 Get-ServerInventoryHealth -domain $domain -NewServerDays $NewServerDays -now $now
+Get-DirectoryHealth -domain $domain -ReplicationMaxAgeHours $ReplicationMaxAgeHours -TimeOffsetMinutes $TimeOffsetMinutes -now $now
 Get-GmsaHealth -domain $domain -GmsaTests $GmsaTests
 Get-SecurityPostureHealth -domain $domain -StaleDays $StaleDays -KrbtgtMaxAgeDays $KrbtgtMaxAgeDays -MinPasswordLength $MinPasswordLength -now $now
-Get-CertificateHealth -Servers $Servers -CertificateDays $CertificateDays -now $now
-Get-DiskSpaceHealth -Servers $Servers -DiskFreePercent $DiskFreePercent
+Get-CertificateHealth -Servers $Servers -CertificateAuthorities $CertificateAuthorities -ExpectedCertificateTemplates $ExpectedCertificateTemplates -domain $domain -CertificateDays $CertificateDays -now $now
+Get-DiskSpaceHealth -Servers $Servers -DiskFreePercent $DiskFreePercent -CapacityHistoryPath $CapacityHistoryPath -CapacityTrendDays $CapacityTrendDays -CapacityTrendDropPercent $CapacityTrendDropPercent -now $now
 Get-ServerRebootHealth -Servers $Servers
+Get-ServerOperationsHealth -Servers $Servers -CriticalServices $CriticalServices -EventCollectors $EventCollectors -EventLogMaxPercent $EventLogMaxPercent
 Get-SccmHealth -SccmProvider $SccmProvider -SiteCode $SiteCode
-Get-BackupHealth -SccmProvider $SccmProvider -SiteCode $SiteCode -BackupMaxAgeDays $BackupMaxAgeDays -now $now
+Get-BackupHealth -SccmProvider $SccmProvider -SiteCode $SiteCode -BackupServers $BackupServers -BackupMaxAgeDays $BackupMaxAgeDays -now $now
+Get-PrivilegedExposureHealth -domain $domain -rootDomain $rootDomain -AdditionalPrivilegedGroups $AdditionalPrivilegedGroups -Servers $Servers -StaleDays $StaleDays -now $now
 Get-PrivilegedLogonHealth -LogServers $LogServers -LogonDays $LogonDays -now $now `
     -PrivilegedSids $privilegedMembership.Sids -MembershipComplete $privilegedMembership.MembershipComplete
 
