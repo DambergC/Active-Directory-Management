@@ -38,8 +38,8 @@ function Get-PrivilegedExposureHealth {
                                 SamAccountName = $user.SamAccountName
                                 ObjectClass = $member.objectClass
                                 Enabled = $user.Enabled
-                                LastLogonDate = $user.LastLogonDate
-                                PasswordLastSet = $user.PasswordLastSet
+                                LastLogonDate = if ($user.LastLogonDate) { $user.LastLogonDate.ToUniversalTime().ToString('o') } else { $null }
+                                PasswordLastSet = if ($user.PasswordLastSet) { $user.PasswordLastSet.ToUniversalTime().ToString('o') } else { $null }
                                 HasServicePrincipalName = $serviceAccount
                                 Review = $reviews -join '; '
                             }

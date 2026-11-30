@@ -25,14 +25,14 @@ function Get-SecurityPostureHealth {
         $age = [int]($now - $krbtgt.PasswordLastSet).TotalDays
         $status = if ($age -gt $KrbtgtMaxAgeDays) { 'Warning' } else { 'OK' }
         Add-Result 'krbtgt password age' $server $status "krbtgt password last set $age days ago (threshold $KrbtgtMaxAgeDays)." @(
-            [pscustomobject]@{ PasswordLastSet = $krbtgt.PasswordLastSet; AgeDays = $age })
+            [pscustomobject]@{ PasswordLastSet = if ($krbtgt.PasswordLastSet) { $krbtgt.PasswordLastSet.ToUniversalTime().ToString('o') } else { $null }; AgeDays = $age })
     } catch { Add-Result 'krbtgt password age' $server 'Error' $_.Exception.Message }
 
     try {
         $admin = Get-ADUser -Identity "$($domain.DomainSID.Value)-500" -Server $server -Properties LastLogonDate -ErrorAction Stop
         $status = if ($admin.Enabled) { 'Warning' } else { 'OK' }
         Add-Result 'Built-in Administrator' $server $status "RID-500 account '$($admin.SamAccountName)' enabled: $($admin.Enabled). Prefer disabling it or monitoring its use." @(
-            [pscustomobject]@{ SamAccountName = $admin.SamAccountName; Enabled = $admin.Enabled; LastLogonDate = $admin.LastLogonDate })
+            [pscustomobject]@{ SamAccountName = $admin.SamAccountName; Enabled = $admin.Enabled; LastLogonDate = if ($admin.LastLogonDate) { $admin.LastLogonDate.ToUniversalTime().ToString('o') } else { $null } })
     } catch { Add-Result 'Built-in Administrator' $server 'Error' $_.Exception.Message }
 
     try {
@@ -41,8 +41,8 @@ function Get-SecurityPostureHealth {
         $computers = @(Get-ADComputer -Filter 'Enabled -eq $true' -Server $server -Properties LastLogonDate, whenCreated -ErrorAction Stop |
             Where-Object { $_.whenCreated -lt $cutoff -and (-not $_.LastLogonDate -or $_.LastLogonDate -lt $cutoff) })
         $data = @(
-            $users | ForEach-Object { [pscustomobject]@{ Type = 'User'; Name = $_.SamAccountName; LastLogonDate = $_.LastLogonDate } }
-            $computers | ForEach-Object { [pscustomobject]@{ Type = 'Computer'; Name = $_.SamAccountName; LastLogonDate = $_.LastLogonDate } }
+            $users | ForEach-Object { [pscustomobject]@{ Type = 'User'; Name = $_.SamAccountName; LastLogonDate = if ($_.LastLogonDate) { $_.LastLogonDate.ToUniversalTime().ToString('o') } else { $null } } }
+            $computers | ForEach-Object { [pscustomobject]@{ Type = 'Computer'; Name = $_.SamAccountName; LastLogonDate = if ($_.LastLogonDate) { $_.LastLogonDate.ToUniversalTime().ToString('o') } else { $null } } }
         )
         $status = if ($data.Count -gt 0) { 'Warning' } else { 'OK' }
         Add-Result 'Stale enabled accounts' $server $status "$($users.Count) users and $($computers.Count) computers enabled with no logon for $StaleDays days (LastLogonDate is replicated approximately)." $data
