@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+:root{
+  --bg:#14141a; --panel:#1b1b22; --card:#23232c; --row:#1d1d25; --rowalt:#22222b;
+  --line:#33333f; --fg:#e8e8ee; --muted:#9b9baa; --dim:#70707e;
+  --accent:#4fc3f7; --blue:#2f6fed; --good:#3fb68b; --warn:#e7b549; --bad:#e36262;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font:13px/1.45 "Segoe UI",system-ui,-apple-system,Arial,sans-serif}
+.hdr{background:var(--panel);border-bottom:1px solid var(--line);padding:14px 18px;position:sticky;top:0;z-index:40}
+.hdr h1{margin:0 0 4px;font-size:19px;font-weight:600}
+.sub{color:var(--muted);font-size:12px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:11px}
+input[type=search]{background:#2a2a35;color:var(--fg);border:1px solid #444452;border-radius:4px;padding:6px 9px;font:inherit;outline:none}
+input:focus{border-color:var(--blue)}
+button{background:#3a3a46;color:#fff;border:0;border-radius:4px;padding:7px 13px;font:inherit;cursor:pointer}
+button:hover{filter:brightness(1.18)}
+.spacer{flex:1}
+.hint{color:var(--dim);font-size:11.5px}
+nav{display:flex;flex-wrap:wrap;gap:3px;background:var(--panel);padding:0 12px;border-bottom:1px solid var(--line)}
+nav button{background:transparent;color:var(--muted);border-radius:4px 4px 0 0;padding:10px 15px}
+nav button.on{background:var(--card);color:#fff}
+nav .badge{display:inline-block;margin-left:7px;background:var(--blue);color:#fff;border-radius:9px;padding:0 7px;font-size:10.5px;line-height:16px;vertical-align:1px}
+main{padding:14px 18px 60px}
+section{display:none}
+section.on{display:block}
+.cards{display:flex;flex-wrap:wrap;gap:11px;margin-bottom:22px}
+.card{background:var(--card);border-left:4px solid var(--dim);border-radius:6px;padding:10px 13px;width:216px;min-height:76px;cursor:pointer}
+.card .t{color:var(--muted);font-size:11.5px}
+.card .v{font-size:17px;font-weight:600;margin:2px 0}
+.card .s{color:var(--dim);font-size:11px}
+.card.Good{border-left-color:var(--good)} .card.Good .v{color:var(--good)}
+.card.Warn{border-left-color:var(--warn)} .card.Warn .v{color:var(--warn)}
+.card.Bad{border-left-color:var(--bad)}   .card.Bad  .v{color:var(--bad)}
+.card.Info{border-left-color:var(--dim)}  .card.Info .v{color:#c3c3d0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;margin:0 0 16px;overflow:hidden}
+.panel>h2{margin:0;padding:9px 13px;font-size:13px;font-weight:600;color:#bcd9ee;background:#20202a;border-bottom:1px solid var(--line)}
+.tw{overflow:auto;max-height:70vh}
+table{border-collapse:collapse;width:100%}
+th{position:sticky;top:0;background:#2a2a35;color:#b9b9c6;text-align:left;font-weight:600;font-size:12px;white-space:nowrap;z-index:5;border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:6px 9px;cursor:pointer;user-select:none}
+th:hover{color:#fff}
+th .arw{color:var(--accent);font-size:9px;margin-left:6px}
+td{padding:4px 9px;border-bottom:1px solid #26262e;font-size:12px;max-width:640px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top}
+tbody tr{background:var(--row);cursor:pointer}
+tbody tr:nth-child(even){background:var(--rowalt)}
+tbody tr:hover{background:#2c2c39}
+tbody tr.empty{background:transparent;cursor:default;color:var(--dim);font-style:italic}
+.foot{padding:7px 13px;color:var(--muted);font-size:11.5px;border-top:1px solid var(--line);background:#1a1a21}
+.sev-Critical{color:var(--bad);font-weight:600}
+.sev-Warning{color:var(--warn);font-weight:600}
+.sev-Good{color:var(--good);font-weight:600}
+.sev-Info{color:var(--muted)}
+#mask{position:fixed;inset:0;background:rgba(0,0,0,.62);display:none;z-index:90;padding:36px}
+#mask.on{display:flex;align-items:flex-start;justify-content:center}
+#modal{background:var(--bg);border:1px solid var(--line);border-radius:7px;width:min(980px,100%);max-height:100%;display:flex;flex-direction:column}
+#modal .mh{display:flex;align-items:center;padding:12px 15px;border-bottom:1px solid var(--line)}
+#modal .mh h3{margin:0;font-size:15px;flex:1}
+#modal .mb{overflow:auto;padding:14px 15px}
+#modal .f{color:var(--muted);font-size:11px;font-weight:600;margin-bottom:2px}
+#modal .v{background:var(--row);border:1px solid var(--line);border-radius:4px;padding:6px 8px;margin-bottom:10px;white-space:pre-wrap;word-break:break-word;font-size:12.5px}
+#modal td{white-space:normal;word-break:break-word}
+@media print{
+  .hdr,nav,#mask,.foot{display:none!important}
+  section{display:block!important}
+  .tw{max-height:none;overflow:visible}
+  th{position:static}
+  body{background:#fff;color:#000}
+  .panel,.card{border-color:#bbb;background:#fff}
+  .panel>h2{background:#eee;color:#000}
+  td,th{color:#000;background:#fff!important}
+  tr{break-inside:avoid}
+}
+</style></head>
+<body>
+<div class="hdr">
+  <h1 id="h1"></h1>
+  <div class="sub" id="sub"></div>
+  <div class="toolbar">
+    <input type="search" id="find" placeholder="Find in all tables&hellip;  (press /)" style="width:250px">
+    <button id="clr">Clear filters</button>
+    <span class="spacer"></span>
+    <span class="hint">Click a header to sort &middot; click a row or card for full detail</span>
+    <button onclick="window.print()">Print / PDF</button>
+  </div>
+</div>
+<nav id="nav"></nav>
+<main id="main"></main>
+<div id="mask"><div id="modal"><div class="mh"><h3 id="mt"></h3><button id="mc">Close</button></div><div class="mb" id="mb"></div></div></div>
+<script id="payload" type="application/json">__DATA__</script>
+<script>
+(function(){
+'use strict';
+var P = JSON.parse(document.getElementById('payload').textContent);
+var R = P.results || [];
+var SEV = {OK:'Good', Warning:'Warning', Partial:'Warning', Error:'Critical', NotConfigured:'Info'};
+var CARD = {Good:'Good', Warning:'Warn', Critical:'Bad', Info:'Info'};
+var GROUPS = [
+  ['Privileged access', /^(Domain Admins|Enterprise Admins|Backup Operators|Privileged|Built-in Administrator|krbtgt)/i],
+  ['Security posture', /(password|kerberos|delegation|stale|recycle)/i],
+  ['gMSA', /gmsa/i],
+  ['Configuration Manager', /(sccm|configuration manager|backup)/i],
+  ['Servers', /(certificate|disk|reboot|inventory|server)/i]
+];
+function groupOf(c){ for (var i=0;i<GROUPS.length;i++) if (GROUPS[i][1].test(c)) return GROUPS[i][0]; return 'Other'; }
+var order = {Critical:0, Warning:1, Info:2, Good:3};
+R.forEach(function(r){
+  r._sev = SEV[r.Status] || 'Info'; r._grp = groupOf(r.Check||'');
+  r.Data = r.Data==null ? [] : (Array.isArray(r.Data)?r.Data:[r.Data]);
+});
+
+function el(tag, cls, text){ var e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
+var filter = '';
+var tabs = [], main = document.getElementById('main'), nav = document.getElementById('nav');
+function fmt(v){ if(v==null) return ''; if(typeof v==='object') return JSON.stringify(v); return String(v); }
+
+function makeTable(rows, cols, onRow){
+  var state = {col:null, dir:1};
+  var wrap = el('div','tw'), tbl = el('table'), thead = el('thead'), tr = el('tr'), tb = el('tbody');
+  var foot = el('div','foot');
+  function draw(){
+    var data = rows.filter(function(r){
+      if(!filter) return true;
+      return cols.some(function(c){ return fmt(c.get(r)).toLowerCase().indexOf(filter)>=0; });
+    });
+    if(state.col!=null){
+      var c = cols[state.col];
+      data.sort(function(a,b){
+        var x=c.sort?c.sort(a):fmt(c.get(a)).toLowerCase(), y=c.sort?c.sort(b):fmt(c.get(b)).toLowerCase();
+        return (x<y?-1:x>y?1:0)*state.dir;
+      });
+    }
+    tb.textContent='';
+    if(!data.length){ var e=el('tr','empty'), td=el('td','', rows.length?'No rows match the filter.':'No data.'); td.colSpan=cols.length; e.appendChild(td); tb.appendChild(e); }
+    data.forEach(function(r){
+      var row = el('tr');
+      cols.forEach(function(c){
+        var td = el('td', c.cls?c.cls(r):'', fmt(c.get(r))); td.title = fmt(c.get(r)); row.appendChild(td);
+      });
+      if(onRow) row.addEventListener('click', function(){ onRow(r); });
+      tb.appendChild(row);
+    });
+    foot.textContent = data.length + ' of ' + rows.length + ' row(s)';
+    Array.prototype.forEach.call(tr.children, function(th,i){ th.querySelector('.arw').textContent = state.col===i ? (state.dir>0?'\u25B2':'\u25BC') : ''; });
+  }
+  cols.forEach(function(c,i){
+    var th = el('th','', c.name); th.appendChild(el('span','arw'));
+    th.addEventListener('click', function(){ if(state.col===i) state.dir=-state.dir; else {state.col=i; state.dir=1;} draw(); });
+    tr.appendChild(th);
+  });
+  thead.appendChild(tr); tbl.appendChild(thead); tbl.appendChild(tb); wrap.appendChild(tbl);
+  var frag = document.createDocumentFragment(); frag.appendChild(wrap); frag.appendChild(foot);
+  return {node:frag, draw:draw};
+}
+
+function panel(title, content){ var p=el('div','panel'); p.appendChild(el('h2','',title)); p.appendChild(content); return p; }
+
+var resultCols = [
+  {name:'Severity', get:function(r){return r._sev;}, cls:function(r){return 'sev-'+r._sev;}, sort:function(r){return order[r._sev];}},
+  {name:'Check', get:function(r){return r.Check;}},
+  {name:'Target', get:function(r){return r.Target;}},
+  {name:'Status', get:function(r){return r.Status;}},
+  {name:'Detail', get:function(r){return r.Detail;}}
+];
+
+function showRow(r){
+  var mb = document.getElementById('mb'); mb.textContent='';
+  document.getElementById('mt').textContent = r.Check + ' - ' + r.Target;
+  [['Status', r.Status],['Severity', r._sev],['Detail', r.Detail]].forEach(function(p){
+    mb.appendChild(el('div','f',p[0])); mb.appendChild(el('div','v',fmt(p[1])));
+  });
+  if(r.Data.length){
+    mb.appendChild(el('div','f','Data ('+r.Data.length+' item(s))'));
+    var keys = []; r.Data.forEach(function(d){ if(d && typeof d==='object') Object.keys(d).forEach(function(k){ if(keys.indexOf(k)<0) keys.push(k); }); });
+    var cols = keys.length ? keys.map(function(k){ return {name:k, get:function(d){ return d==null?'':d[k]; }}; })
+                           : [{name:'Value', get:function(d){return d;}}];
+    var t = makeTable(r.Data, cols);
+    var holder = el('div','panel'); holder.appendChild(t.node); mb.appendChild(holder); t.draw();
+  }
+  document.getElementById('mask').classList.add('on');
+}
+function closeRow(){ document.getElementById('mask').classList.remove('on'); }
+function attention(rows){ return rows.filter(function(r){ return r._sev==='Critical'||r._sev==='Warning'; }); }
+
+tabs.push({name:'Overview', count:0, build:function(sec){
+  var cards = el('div','cards');
+  R.slice().sort(function(a,b){ return order[a._sev]-order[b._sev]; }).forEach(function(r){
+    var c = el('div','card '+CARD[r._sev]);
+    c.appendChild(el('div','t',r.Check)); c.appendChild(el('div','v',r.Status));
+    c.appendChild(el('div','s',r.Target)); c.addEventListener('click', function(){ showRow(r); });
+    cards.appendChild(c);
+  });
+  sec.appendChild(cards);
+  var t = makeTable(attention(R), resultCols, showRow);
+  sec.appendChild(panel('Attention items', t.node)); return [t];
+}});
+GROUPS.map(function(g){return g[0];}).concat(['Other']).forEach(function(g){
+  var rows = R.filter(function(r){ return r._grp===g; });
+  if(!rows.length) return;
+  tabs.push({name:g, count:attention(rows).length, build:function(sec){
+    var t = makeTable(rows, resultCols, showRow); sec.appendChild(panel(g, t.node)); return [t]; }});
+});
+tabs.push({name:'All results', count:0, build:function(sec){
+  var t = makeTable(R, resultCols, showRow); sec.appendChild(panel('All results', t.node)); return [t]; }});
+
+var built = [];
+tabs.forEach(function(t,i){
+  var b = el('button','',t.name); if(t.count) b.appendChild(el('span','badge',String(t.count)));
+  b.addEventListener('click', function(){ select(i); }); nav.appendChild(b);
+  var sec = el('section'); main.appendChild(sec); built.push({btn:b, sec:sec, tables:t.build(sec)});
+});
+function select(i){ built.forEach(function(x,j){ x.btn.classList.toggle('on', i===j); x.sec.classList.toggle('on', i===j); }); }
+function redraw(){ built.forEach(function(x){ x.tables.forEach(function(t){ t.draw(); }); }); }
+
+var counts = {Critical:0, Warning:0, Good:0, Info:0}; R.forEach(function(r){ counts[r._sev]++; });
+document.getElementById('h1').textContent = P.title || 'Environment Health Report';
+document.getElementById('sub').textContent = [P.domain, 'Generated ' + (P.generated||''), P.collectedBy && ('Collected by ' + P.collectedBy),
+  R.length + ' result(s): ' + counts.Critical + ' error(s), ' + counts.Warning + ' warning(s), ' + counts.Good + ' OK, ' + counts.Info + ' not configured'].filter(Boolean).join(' | ');
+
+document.getElementById('find').addEventListener('input', function(e){ filter = e.target.value.toLowerCase(); redraw(); });
+document.getElementById('clr').addEventListener('click', function(){ document.getElementById('find').value=''; filter=''; redraw(); });
+document.getElementById('mc').addEventListener('click', closeRow);
+document.getElementById('mask').addEventListener('click', function(e){ if(e.target===this) closeRow(); });
+document.addEventListener('keydown', function(e){
+  if(e.key==='Escape') closeRow();
+  else if(e.key==='/' && document.activeElement.tagName!=='INPUT'){ e.preventDefault(); document.getElementById('find').focus(); }
+});
+select(0); redraw();
+})();
+</script>
+</body></html>
