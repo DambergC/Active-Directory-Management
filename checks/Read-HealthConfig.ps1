@@ -59,6 +59,12 @@ function Get-HealthReportSettings {
         } elseif ($name -in $scalarNames) {
             if ($node.SelectNodes('*').Count -gt 0 -or [string]::IsNullOrWhiteSpace($node.InnerText)) { throw "Expected a nonempty single value for $name." }
             $result[$name] = $node.InnerText.Trim()
+        } elseif ($name -eq 'ServerSecurityChecks') {
+            $value = $false
+            if ($node.SelectNodes('*').Count -gt 0 -or -not [bool]::TryParse($node.InnerText.Trim(), [ref]$value)) {
+                throw 'ServerSecurityChecks must be true or false.'
+            }
+            $result[$name] = $value
         } elseif ($name -eq 'GmsaTests') {
             $tests = @{}
             foreach ($hostNode in $node.SelectNodes('Host')) {

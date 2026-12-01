@@ -85,6 +85,30 @@ $report | .\New-EnvironmentHealthDashboard.ps1 -ConfigPath C:\Reports\Environmen
 
 Under `<Report>` används upprepade `<Value>` för listor. `DomainControllers` väljer domänkontrollanter i aktuell domän för katalogkontroller; utelämna den för automatisk identifiering. Ange domänkontrollanter separat i `LogServers` för säkerhetsloggar. `Servers`, `LogServers` och `EventCollectors` kan innehålla flera värden. `GmsaTests` kopplar varje `<Host name="...">` till ett eller flera `<Account>`; använd `<GmsaTests />` om inga tester behövs. Ange en `SccmProvider` och en `SiteCode` med tre tecken, eller utelämna båda. Även `AdditionalPrivilegedGroups`, `CertificateAuthorities`, `ExpectedCertificateTemplates` och `CriticalServices` använder upprepade `<Value>`. Övriga parametrar i tabellen nedan anges som enskilda element. Utelämnade värden får skriptets standardvärden; uttryckliga kommandoradsparametrar åsidosätter XML-värden.
 
+### Valfria säkerhetskontroller för servrar
+
+Fem extra kontroller är **avstängda som standard** och körs endast för servrar i `Servers`, även eventuella domänkontrollanter som anges där. Kontrollerna är skrivskyddade och använder PowerShell-fjärrkörning (WinRM) med rapportkontot. Kontot behöver behörighet att läsa brandväggsprofiler, Defender, SMB-inställningar, registret och datorrollen på målet. Nödvändiga Windows-cmdlets och hanteringskomponenter måste finnas på målservern. Saknade eller misslyckade frågor redovisas och antas inte vara godkända. Den mer omfattande [ServerSecurityAudit](https://github.com/DambergC/ServerSecurityAudit) förblir separat.
+
+Aktivera gruppen genom att ändra värdet under `<Report>`:
+
+```xml
+<ServerSecurityChecks>true</ServerSecurityChecks>
+```
+
+Eller kör `.\Get-EnvironmentHealth.ps1 -Servers 'srv01','dc01' -ServerSecurityChecks`. Använd `-ServerSecurityChecks:$false` för att åsidosätta en aktiverad XML-inställning vid en enskild körning. När gruppen är avstängd samlas resultaten inte in och visas inte. Aktivering kan öka körningstiden.
+
+| Kontroll | Omfattning och begränsningar |
+|---|---|
+| Brandvägg | Effektivt tillstånd och loggning av blockerade paket för Domain-, Private- och Public-profiler. Avstängd profil eller loggning ger varning; jämför med godkänd policy. |
+| Microsoft Defender | I normalt läge kontrolleras realtidsskydd och signaturernas ålder (varning över sju dagar). Passivt läge ger `Partial`; saknad Defender-cmdlet ger `NotConfigured`. Antivirus från andra leverantörer kontrolleras inte; dessa statusar bevisar inte att skydd saknas. |
+| SMBv1 | Kontrollerar om SMBv1 för **servern** är aktiverat, inte SMB-klienten. |
+| RDP och NLA | Kontrollerar om RDP är avstängt eller kräver Network Level Authentication. Exponering, åtkomstregler och användare kontrolleras inte. |
+| LAPS | Policy i Windows och äldre LAPS-registerplatser på medlemsservrar. Hittad policy ger `Partial`, inte bevis på lyckad lösenordsrotation eller säkerhetskopiering. Saknad policy ger `NotConfigured`; kontrollera effektiv policy och annan lösenordshantering separat. Domänkontrollanter ger `NotConfigured`. |
+
+Detta är begränsade observationer, inte en fullständig säkerhetsgranskning. Undersök `Error`, `Partial` och `NotConfigured` och bedöm resultat mot serverns roll och godkänd baslinje.
+
+### XML-exempel och krypterad logotyp
+
 Exempel på tidsfönster och maxantal för privilegierade inloggningar:
 
 ```xml
@@ -110,6 +134,7 @@ Långsamma kontroller kan bero på otillgängliga CRL-/OCSP-adresser, Windows Up
 |---|---|---|
 | `ConfigPath` | Ingen | Valfri XML-konfiguration; uttryckliga parametrar åsidosätter XML. |
 | `Servers` | Ingen | Servrar för certifikat, diskar, starttid, lokala administratörer, uppdateringar, tjänster och loggar. |
+| `ServerSecurityChecks` | Av | Aktiverar valfria kontroller av brandvägg, Defender, SMBv1, RDP/NLA och LAPS-policy för `Servers`. |
 | `DomainControllers` | Alla identifierade i aktuell domän | Domänkontrollanter för kataloghälsa; `LogServers` anges separat. |
 | `LogServers` | Ingen | Datorer vars lokala säkerhetsloggar läses. |
 | `EventCollectors` | Ingen | Windows Event Collector-värdar vars Wecsvc och prenumerationer inventeras. |

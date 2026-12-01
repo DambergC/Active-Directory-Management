@@ -58,7 +58,8 @@ param(
     [ValidateRange(1, 64)]
     [int] $ThrottleLimit = 8,
     [ValidateSet('Online', 'Offline', 'NoCheck')]
-    [string] $CertificateRevocationMode = 'Online'
+    [string] $CertificateRevocationMode = 'Online',
+    [switch] $ServerSecurityChecks
 )
 
 $ErrorActionPreference = 'Stop'
@@ -124,6 +125,7 @@ $checkFiles = @(
     'Get-DirectoryHealth.ps1',
     'Get-PrivilegedExposureHealth.ps1',
     'Get-ServerOperationsHealth.ps1',
+    'Get-ServerSecurityHealth.ps1',
     'Get-SccmHealth.ps1',
     'Get-BackupHealth.ps1',
     'Get-SecurityPostureHealth.ps1'
@@ -170,6 +172,9 @@ foreach ($name in (Get-TaskTargets $Servers)) {
     $tasks.Add((New-HealthTask 'Certificates' $target 'Get-CertificateHealth' @{ Servers = $server; domain = $domain; CertificateDays = $CertificateDays; now = $now; RevocationMode = $CertificateRevocationMode; Scope = 'Server' }))
     $tasks.Add((New-HealthTask 'Last reboot' $target 'Get-ServerRebootHealth' @{ Servers = $server }))
     $tasks.Add((New-HealthTask 'Server operations' $target 'Get-ServerOperationsHealth' @{ Servers = $server; CriticalServices = $CriticalServices; EventCollectors = @(); EventLogMaxPercent = $EventLogMaxPercent; Scope = 'Server' }))
+    if ($ServerSecurityChecks) {
+        $tasks.Add((New-HealthTask 'Server security' $target 'Get-ServerSecurityHealth' @{ Servers = $server }))
+    }
     $tasks.Add((New-HealthTask 'Local Administrators' $target 'Get-PrivilegedExposureHealth' @{ domain = $domain; rootDomain = $rootDomain; Servers = $server; StaleDays = $StaleDays; now = $now; Scope = 'Server' }))
     if (-not $CapacityHistoryPath) {
         $tasks.Add((New-HealthTask 'Disk space' $target 'Get-DiskSpaceHealth' @{ Servers = $server; DiskFreePercent = $DiskFreePercent; now = $now; Scope = 'Server' }))
