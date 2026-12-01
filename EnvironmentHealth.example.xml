@@ -27,6 +27,8 @@
     <SiteCode>ABC</SiteCode>
     <CertificateDays>60</CertificateDays>
     <DiskFreePercent>20</DiskFreePercent>
+    <ThrottleLimit>8</ThrottleLimit>
+    <CertificateRevocationMode>Online</CertificateRevocationMode>
   </Report>
   <Dashboard>
     <Title>Environment Health Report</Title>

@@ -205,6 +205,18 @@ For an encrypted logo, run on the Windows computer and under the Windows account
 
 The helper encrypts the PNG with Windows DPAPI `CurrentUser` and stores ciphertext as `Dashboard/EncryptedLogo` in the XML. It cannot normally be decrypted by another account or computer; for a scheduled gMSA task encrypt it using that same gMSA context on that host. Back up the original PNG securely and re-encrypt after moving the configuration. The generated HTML contains the **unencrypted** embedded logo and report data; protect it accordingly. When no encrypted logo is configured, an optional `logo.png` beside the dashboard script is used as before; if neither exists, no logo is shown. A decryption error stops generation rather than silently dropping the logo.
 
+#### Run time, progress and parallel checks
+
+Checks run as separate tasks per check and target (each DC, server, log server and event collector) in a runspace pool, up to `ThrottleLimit` at a time. This works in Windows PowerShell 5.1; PowerShell 7 is not required. After privileged group membership is resolved, the console shows a progress bar and one line per completed task with status counts and duration, for example `[7/22] Certificates | srv01 | OK=1 Warning=1 | 41.3 s`. The same lines are written to the log. Console lines use `Write-Host`, so they are not added to the returned report objects. Results are returned in task order; identical repeated results are returned once. With `CapacityHistoryPath`, disk checks for all servers run as one task so the shared history file is updated consistently.
+
+Use the per-task durations to find slow checks. Typical causes:
+
+- **Certificate trust and revocation:** every LocalMachine certificate is chain-built; with `Online`, unreachable CRL/OCSP endpoints can each wait for the URL timeout. On networks without access to those endpoints, use `-CertificateRevocationMode Offline` (cached data only) or `NoCheck`. Offline or disabled checking can miss revoked certificates; the result detail shows the mode used.
+- **Pending Windows updates:** the Windows Update search runs on each server and can take minutes. It now runs in parallel with other checks.
+- **Unreachable hosts or blocked ports:** WinRM, CIM and RPC requests can wait for timeouts. Fix firewall or name-resolution failures, or remove the host from the configuration.
+
+Higher `ThrottleLimit` values can increase load on DCs, servers and the collector; the default is suitable for small environments.
+
 Create the report directory first and restrict access to the resulting file: membership, hostnames and security events can be sensitive. Omit optional targets to skip those checks; skipped checks are reported as `NotConfigured`, not as healthy. Each result has `Check`, `Target`, `Status`, `Detail` and a `Data` array. Report date fields and log timestamps use **UTC** in `yyyy-MM-dd HH:mm` (24-hour clock); seconds are omitted, not rounded. Calculations and capacity-history files retain their original precision. Timestamps embedded in externally supplied event messages are not reformatted. `Warning` means an observed threshold or backup condition needs review, `Error` means collection failed, and `Partial` means collection may be incomplete. An AD initialization failure stops the script; individual check failures are returned as results. Empty `Data` is not proof of health if the status is not `OK`.
 
 | Parameter | Default | Description |
@@ -234,8 +246,10 @@ Create the report directory first and restrict access to the resulting file: mem
 | `StaleDays` | 90 | Enabled users/computers with no logon for this many days are reported as stale. |
 | `KrbtgtMaxAgeDays` | 180 | Warn when the krbtgt password is older than this. |
 | `MinPasswordLength` | 12 | Minimum acceptable default-domain-policy password length. |
-| `LogPath` | `.\Logs` next to the script | Directory for timestamped `EnvironmentHealth_*.log` files (one line per result plus run start/finish). Pass an empty string to disable logging. |
+| `LogPath` | `.\Logs` next to the script | Directory for timestamped `EnvironmentHealth_*.log` files (one line per result, one line per completed check task with duration, and run start/finish). Pass an empty string to disable logging. |
 | `LogRetentionDays` | 30 | Log files older than this are deleted at the start of each run. |
+| `ThrottleLimit` | 8 | Maximum check tasks run in parallel. Use `1` to run one task at a time. |
+| `CertificateRevocationMode` | `Online` | Revocation checking for certificate trust: `Online`, `Offline` (cached CRLs/OCSP only) or `NoCheck`. |
 
 #### Optional test certificate and gMSA setup
 

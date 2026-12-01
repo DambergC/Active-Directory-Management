@@ -5,12 +5,15 @@ function Get-CertificateHealth {
         [string[]] $ExpectedCertificateTemplates,
         $domain,
         [int] $CertificateDays,
-        [datetime] $now
+        [datetime] $now,
+        [ValidateSet('Online', 'Offline', 'NoCheck')] [string] $RevocationMode = 'Online',
+        [ValidateSet('All', 'Server', 'Shared')] [string] $Scope = 'All'
     )
-    if ($Servers.Count -eq 0) {
+    $serverList = if ($Scope -eq 'Shared') { @() } else { @($Servers) }
+    if ($Scope -ne 'Shared' -and $Servers.Count -eq 0) {
         Add-Result 'Certificates' '-' 'NotConfigured' 'Provide -Servers.'
     }
-    foreach ($server in $Servers) {
+    foreach ($server in $serverList) {
         try {
             $certs = @(Invoke-Command -ComputerName $server -ArgumentList $now.AddDays($CertificateDays) -ErrorAction Stop -ScriptBlock {
                 param($Until)
@@ -25,14 +28,15 @@ function Get-CertificateHealth {
         }
 
         try {
-            $trust = @(Invoke-Command -ComputerName $server -ErrorAction Stop -ScriptBlock {
+            $trust = @(Invoke-Command -ComputerName $server -ArgumentList $RevocationMode -ErrorAction Stop -ScriptBlock {
+                param($Mode)
                 $findings = @()
                 foreach ($store in Get-ChildItem Cert:\LocalMachine -ErrorAction Stop) {
                     $storePath = "Cert:\LocalMachine\$($store.Name)"
                     foreach ($cert in Get-ChildItem -LiteralPath $storePath -ErrorAction Stop) {
                         $chain = [System.Security.Cryptography.X509Certificates.X509Chain]::new()
                         try {
-                            $chain.ChainPolicy.RevocationMode = [System.Security.Cryptography.X509Certificates.X509RevocationMode]::Online
+                            $chain.ChainPolicy.RevocationMode = [System.Security.Cryptography.X509Certificates.X509RevocationMode]::$Mode
                             $chain.ChainPolicy.RevocationFlag = [System.Security.Cryptography.X509Certificates.X509RevocationFlag]::ExcludeRoot
                             $chain.ChainPolicy.UrlRetrievalTimeout = [timespan]::FromSeconds(5)
                             $valid = $chain.Build($cert)
@@ -54,11 +58,13 @@ function Get-CertificateHealth {
             } | Select-Object Store, Subject, Thumbprint, @{ Name = 'NotAfter'; Expression = { Format-HealthDate $_.NotAfter } }, ChainValid, ChainStatus)
             $invalid = @($trust | Where-Object { -not $_.ChainValid })
             $status = if ($invalid.Count) { 'Warning' } else { 'OK' }
-            Add-Result 'Certificate trust and revocation' $server $status "$($trust.Count) LocalMachine certificates checked across certificate stores; $($invalid.Count) chain or revocation issue(s)." $trust
+            Add-Result 'Certificate trust and revocation' $server $status "$($trust.Count) LocalMachine certificates checked across certificate stores; $($invalid.Count) chain or revocation issue(s). Revocation mode: $RevocationMode." $trust
         } catch {
             Add-Result 'Certificate trust and revocation' $server 'Error' $_.Exception.Message
         }
     }
+
+    if ($Scope -eq 'Server') { return }
 
     if ($ExpectedCertificateTemplates.Count -gt 0) {
         try {
