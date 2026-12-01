@@ -2,34 +2,29 @@
 <EnvironmentHealth>
   <Report>
     <DomainControllers>
-      <Value>dc01.corp.example.com</Value>
-      <Value>dc02.corp.example.com</Value>
+      <Value>dc01.corp.hogwart.org</Value>
     </DomainControllers>
     <Servers>
-      <Value>srv01.corp.example.com</Value>
-      <Value>srv02.corp.example.com</Value>
+		<Value>dc01.corp.hogwart.org</Value>
     </Servers>
     <LogServers>
-      <Value>dc01.corp.example.com</Value>
-      <Value>dc02.corp.example.com</Value>
-      <Value>srv01.corp.example.com</Value>
+		<Value>dc01.corp.hogwart.org</Value>
     </LogServers>
     <EventCollectors>
-      <Value>wec01.corp.example.com</Value>
-      <Value>wec02.corp.example.com</Value>
+		<Value>dc01.corp.hogwart.org</Value>
     </EventCollectors>
     <GmsaTests>
-      <Host name="srv01.corp.example.com">
-        <Account>svcApp</Account>
+      <Host name="">
+        <Account></Account>
       </Host>
     </GmsaTests>
-    <SccmProvider>sccm01.corp.example.com</SccmProvider>
-    <SiteCode>ABC</SiteCode>
+    <SccmProvider>cm01.corp.hogwart.org</SccmProvider>
+    <SiteCode>ps1</SiteCode>
     <CertificateDays>60</CertificateDays>
     <DiskFreePercent>20</DiskFreePercent>
   </Report>
   <Dashboard>
     <Title>Environment Health Report</Title>
-    <OutputPath>C:\Reports\health.html</OutputPath>
+    <OutputPath>C:\temp\health.html</OutputPath>
   </Dashboard>
 </EnvironmentHealth>
