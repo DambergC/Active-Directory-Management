@@ -28,7 +28,8 @@ function Get-CertificateHealth {
             $trust = @(Invoke-Command -ComputerName $server -ErrorAction Stop -ScriptBlock {
                 $findings = @()
                 foreach ($store in Get-ChildItem Cert:\LocalMachine -ErrorAction Stop) {
-                    foreach ($cert in Get-ChildItem -LiteralPath $store.PSPath -ErrorAction Stop) {
+                    $storePath = "Cert:\LocalMachine\$($store.Name)"
+                    foreach ($cert in Get-ChildItem -LiteralPath $storePath -ErrorAction Stop) {
                         $chain = [System.Security.Cryptography.X509Certificates.X509Chain]::new()
                         try {
                             $chain.ChainPolicy.RevocationMode = [System.Security.Cryptography.X509Certificates.X509RevocationMode]::Online
