@@ -88,12 +88,19 @@ function Get-ServerOperationsHealth {
         try {
             $collectorState = Invoke-Command -ComputerName $collector -ErrorAction Stop -ScriptBlock {
                 $service = Get-Service -Name Wecsvc -ErrorAction Stop
+                if ($service.Status -ne 'Running') {
+                    return [pscustomobject]@{ ServiceState = $service.Status.ToString(); Subscriptions = @() }
+                }
                 $subscriptions = @(& wecutil.exe es 2>&1)
                 if ($LASTEXITCODE -ne 0) { throw "wecutil es failed: $($subscriptions -join ' ')" }
                 [pscustomobject]@{ ServiceState = $service.Status.ToString(); Subscriptions = $subscriptions }
             }
+            if ($collectorState.ServiceState -ne 'Running') {
+                Add-Result 'Windows Event Forwarding' $collector 'NotConfigured' "Collector service is $($collectorState.ServiceState); subscriptions were not checked. If this server should collect events, investigate the service."
+                continue
+            }
             $subscriptionCount = @($collectorState.Subscriptions | Where-Object { $_ }).Count
-            $status = if ($collectorState.ServiceState -ne 'Running' -or $subscriptionCount -eq 0) { 'Warning' } else { 'OK' }
+            $status = if ($subscriptionCount -eq 0) { 'Warning' } else { 'OK' }
             Add-Result 'Windows Event Forwarding' $collector $status "Collector service: $($collectorState.ServiceState); configured subscription count: $subscriptionCount." @($collectorState.Subscriptions)
         } catch {
             Add-Result 'Windows Event Forwarding' $collector 'Error' $_.Exception.Message
