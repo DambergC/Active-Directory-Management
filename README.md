@@ -33,6 +33,7 @@ The entry point loads its checks from the adjacent `checks` directory. Keep that
 | `checks/Get-ServerInventoryHealth.ps1` | Recently created server accounts |
 | `checks/Get-ServerRebootHealth.ps1` | Server last-boot time |
 | `checks/Get-ServerOperationsHealth.ps1` | Pending Windows updates, critical services, event-log capacity and event collectors |
+| `checks/Get-ServerSecurityHealth.ps1` | Optional firewall, Microsoft Defender, SMBv1, RDP/NLA and LAPS policy checks |
 | `checks/Get-SecurityPostureHealth.ps1` | Quick security-hygiene checks: krbtgt age, built-in Administrator, stale accounts, weak account flags, Kerberoasting/AS-REP exposure, unconstrained delegation, password policy, AD Recycle Bin |
 | `checks/Format-HealthDate.ps1` | Report timestamp formatting |
 | `checks/Write-HealthLog.ps1` | Run log helpers (file logging and retention) |
@@ -197,6 +198,30 @@ $report | .\New-EnvironmentHealthDashboard.ps1 -ConfigPath C:\Reports\Environmen
 
 In `<Report>`, arrays use repeated `<Value>` elements. `DomainControllers` selects DCs in the current domain for directory health; omit it to discover all DCs, and explicitly list DCs in `LogServers` for security-log checks. `Servers` lists member servers, `LogServers` lists log sources and `EventCollectors` lists Windows Event Collector hosts; each can contain multiple values. `GmsaTests` maps each `<Host name="...">` to one or more `<Account>` elements. Use one scalar `SccmProvider` and one three-character `SiteCode`, or omit both. Other collector parameters in the table below can be supplied as scalar elements; `AdditionalPrivilegedGroups`, `CertificateAuthorities`, `ExpectedCertificateTemplates` and `CriticalServices` use repeated `<Value>` elements. Omitted values retain their script defaults. Explicit command-line parameters override the corresponding XML values.
 
+#### Optional server security checks
+
+The five checks below are **off by default** and run only on the servers listed in `Servers`, including any DCs explicitly listed there. They are read-only and use PowerShell remoting (WinRM) under the report account; that account needs permission to query the target's firewall profiles, Defender, SMB settings, registry and computer role. Required Windows cmdlets or management components must be available on the target. An unavailable or failed query is reported rather than assumed healthy. The full [ServerSecurityAudit](https://github.com/DambergC/ServerSecurityAudit) remains a separate, deeper audit.
+
+Enable the group by changing the value inside `<Report>`:
+
+```xml
+<ServerSecurityChecks>true</ServerSecurityChecks>
+```
+
+Or use `.\Get-EnvironmentHealth.ps1 -Servers 'srv01','dc01' -ServerSecurityChecks`. To override enabled XML for one run, use `-ServerSecurityChecks:$false`. When disabled, the five results are not collected or shown; enabling them adds work and may increase run time.
+
+| Check | What is assessed and limitations |
+|---|---|
+| Firewall | Effective Domain, Private and Public profile state and blocked-packet logging. A disabled profile or disabled logging is a warning; review against your approved policy. |
+| Microsoft Defender | In normal mode, real-time protection and signature age (warning above seven days). Passive mode is `Partial`; a missing Defender cmdlet is `NotConfigured`. Third-party antivirus is not assessed, so neither status proves a server is unprotected. |
+| SMBv1 | Whether the SMBv1 **server** protocol is enabled. SMB client configuration is not checked. |
+| RDP and NLA | Whether RDP is disabled or requires Network Level Authentication. Listener exposure, access rules and users are not checked. |
+| LAPS | Windows and legacy LAPS policy registry locations on member servers. Detected policy is `Partial`, not proof of successful password rotation or backup. No detected policy is `NotConfigured`; verify effective policy and other password management separately. Domain controllers are `NotConfigured`. |
+
+These are focused observations, not a complete security compliance assessment. Inspect `Error`, `Partial` and `NotConfigured` results and assess findings against the role and approved baseline.
+
+#### Encrypted logo
+
 For an encrypted logo, run on the Windows computer and under the Windows account that will generate the dashboard:
 
 ```powershell
@@ -222,6 +247,7 @@ Create the report directory first and restrict access to the resulting file: mem
 | Parameter | Default | Description |
 |---|---|---|
 | `Servers` | None | Explicit critical servers for certificates, disks, boot times, local Administrators, Windows updates, services and event logs. |
+| `ServerSecurityChecks` | Off | Enable the optional firewall, Defender, SMBv1, RDP/NLA and LAPS policy checks for `Servers`. |
 | `ConfigPath` | None | Optional XML configuration file. Explicit script parameters override XML settings. |
 | `DomainControllers` | All discovered current-domain DCs | Optional list of current-domain DCs for directory health checks. `LogServers` is configured separately. |
 | `LogServers` | None | Computers whose local Security logs are queried; include all relevant DCs and servers. |

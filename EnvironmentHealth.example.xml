@@ -20,6 +20,7 @@
     <SiteCode>ps1</SiteCode>
     <CertificateDays>60</CertificateDays>
     <DiskFreePercent>20</DiskFreePercent>
+    <ServerSecurityChecks>false</ServerSecurityChecks>
     <ThrottleLimit>8</ThrottleLimit>
     <CertificateRevocationMode>Online</CertificateRevocationMode>
     <LogonDays>1</LogonDays>

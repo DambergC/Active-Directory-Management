@@ -27,6 +27,7 @@
     <SiteCode>ABC</SiteCode>
     <CertificateDays>60</CertificateDays>
     <DiskFreePercent>20</DiskFreePercent>
+    <ServerSecurityChecks>false</ServerSecurityChecks>
   </Report>
   <Dashboard>
     <Title>Environment Health Report</Title>
