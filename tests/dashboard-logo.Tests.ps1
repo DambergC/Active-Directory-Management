@@ -9,6 +9,9 @@ $ErrorActionPreference = 'Stop'
         $script = Join-Path $root 'New-EnvironmentHealthDashboard.ps1'
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../New-EnvironmentHealthDashboard.ps1') -Destination $script
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../templates/EnvironmentHealthDashboard.html') -Destination $templateDir
+        $checksDir = Join-Path $root 'checks'
+        New-Item -ItemType Directory -Path $checksDir -ErrorAction Stop | Out-Null
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../checks/Read-HealthConfig.ps1') -Destination $checksDir
 
         $report = [pscustomobject]@{ Check = 'Test'; Target = 'host'; Status = 'OK'; Detail = 'Example'; Data = @() }
         $output = Join-Path $root 'report.html'
@@ -29,6 +32,7 @@ $ErrorActionPreference = 'Stop'
         if (-not $html.Contains($expected) -or $html.Contains('__LOGO__')) {
             throw 'The dashboard must embed the exact logo bytes.'
         }
+        if ($html.IndexOf('<img class="hdr-logo"') -ge $html.IndexOf('<h1 id="h1">')) { throw 'Logo must appear before the headline.' }
 
         [System.IO.File]::WriteAllText($logo, 'not a PNG')
         $failed = $false

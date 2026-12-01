@@ -10,6 +10,8 @@
 #>
 [CmdletBinding()]
 param(
+    [string] $ConfigPath,
+    [string[]] $DomainControllers = @(),
     [string[]] $Servers = @(),
     [string[]] $LogServers = @(),
     [string[]] $EventCollectors = @(),
@@ -54,6 +56,16 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ($ConfigPath) {
+    . (Join-Path (Join-Path $PSScriptRoot 'checks') 'Read-HealthConfig.ps1')
+    $config = Read-HealthConfig -Path $ConfigPath
+    $parameters = Get-HealthReportSettings -Config $config
+    foreach ($key in $PSBoundParameters.Keys) {
+        if ($key -ne 'ConfigPath') { $parameters[$key] = $PSBoundParameters[$key] }
+    }
+    & $PSCommandPath @parameters
+    return
+}
 $now = Get-Date
 $results = New-Object 'System.Collections.Generic.List[object]'
 
@@ -115,7 +127,7 @@ foreach ($file in $checkFiles) {
 
 $privilegedMembership = Get-PrivilegedAccountMembership -domain $domain -rootDomain $rootDomain
 Get-ServerInventoryHealth -domain $domain -NewServerDays $NewServerDays -now $now
-Get-DirectoryHealth -domain $domain -ReplicationMaxAgeHours $ReplicationMaxAgeHours -TimeOffsetMinutes $TimeOffsetMinutes -now $now
+Get-DirectoryHealth -domain $domain -DomainControllers $DomainControllers -ReplicationMaxAgeHours $ReplicationMaxAgeHours -TimeOffsetMinutes $TimeOffsetMinutes -now $now
 Get-GmsaHealth -domain $domain -GmsaTests $GmsaTests
 Get-SecurityPostureHealth -domain $domain -StaleDays $StaleDays -KrbtgtMaxAgeDays $KrbtgtMaxAgeDays -MinPasswordLength $MinPasswordLength -now $now
 Get-CertificateHealth -Servers $Servers -CertificateAuthorities $CertificateAuthorities -ExpectedCertificateTemplates $ExpectedCertificateTemplates -domain $domain -CertificateDays $CertificateDays -now $now

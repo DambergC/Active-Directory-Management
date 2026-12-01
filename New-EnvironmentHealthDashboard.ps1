@@ -5,8 +5,8 @@
     Accepts report objects (pipeline or -Report) or a JSON file produced with
     ConvertTo-Json, and writes one offline HTML file with the same dark look as
     windows-security-health-dashboard: status cards, attention items, tabs per
-    check group, sortable tables, find-in-page and a row detail dialog. The
-    If logo.png exists beside this script, it is embedded in the header.
+    check group, sortable tables, find-in-page and a row detail dialog.
+    An encrypted XML logo or logo.png beside this script is embedded in the header.
     The script is read-only towards AD and servers and only writes -OutputPath.
     Reports can contain sensitive membership and host data; protect the output.
 .EXAMPLE
@@ -23,12 +23,23 @@ param(
     [Parameter(Mandatory, ParameterSetName = 'File')]
     [string] $InputPath,
 
+    [string] $ConfigPath,
     [string] $OutputPath = (Join-Path (Get-Location).Path 'EnvironmentHealthDashboard.html'),
     [string] $Title = 'Environment Health Report'
 )
 
 begin {
     $collected = New-Object 'System.Collections.Generic.List[object]'
+    $config = $null
+    if ($ConfigPath) {
+        . (Join-Path (Join-Path $PSScriptRoot 'checks') 'Read-HealthConfig.ps1')
+        $config = Read-HealthConfig -Path $ConfigPath
+        $dashboard = $config.DocumentElement.SelectSingleNode('Dashboard')
+        if ($dashboard) {
+            if (-not $PSBoundParameters.ContainsKey('Title') -and $dashboard.SelectSingleNode('Title')) { $Title = $dashboard.SelectSingleNode('Title').InnerText }
+            if (-not $PSBoundParameters.ContainsKey('OutputPath') -and $dashboard.SelectSingleNode('OutputPath')) { $OutputPath = $dashboard.SelectSingleNode('OutputPath').InnerText }
+        }
+    }
 }
 process {
     foreach ($item in @($InputObject)) { if ($null -ne $item) { $collected.Add($item) } }
@@ -46,8 +57,20 @@ end {
 
     $logoPath = Join-Path $PSScriptRoot 'logo.png'
     $logoHtml = ''
-    if (Test-Path -LiteralPath $logoPath) {
+    $logoBytes = $null
+    $encryptedLogo = if ($config) { $config.DocumentElement.SelectSingleNode('Dashboard/EncryptedLogo') } else { $null }
+    if ($encryptedLogo) {
+        Add-Type -AssemblyName System.Security
+        try {
+            $protected = [Convert]::FromBase64String($encryptedLogo.InnerText)
+            $logoBytes = [System.Security.Cryptography.ProtectedData]::Unprotect($protected, $null, [System.Security.Cryptography.DataProtectionScope]::CurrentUser)
+        } catch {
+            throw "Could not decrypt configuration logo with the current Windows user on this computer: $($_.Exception.Message)"
+        }
+    } elseif (Test-Path -LiteralPath $logoPath) {
         $logoBytes = [System.IO.File]::ReadAllBytes($logoPath)
+    }
+    if ($null -ne $logoBytes) {
         $signature = [byte[]](137, 80, 78, 71, 13, 10, 26, 10)
         if ($logoBytes.Length -lt $signature.Length) { throw "Logo is not a PNG file: $logoPath" }
         for ($i = 0; $i -lt $signature.Length; $i++) {

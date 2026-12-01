@@ -10,6 +10,7 @@ Collection of scripts for Active Directory and Windows administration.
 | [`FolderSettings.ps1`](FolderSettings.ps1) | [Back up and restore folder settings](#foldersettingsps1) | Backup and restore NTFS security and SMB shares. |
 | [`Get-EnvironmentHealth.ps1`](Get-EnvironmentHealth.ps1) | [Collect an environment health report](#get-environmenthealthps1) | Orchestrates focused, read-only AD, server and Configuration Manager checks. |
 | [`New-EnvironmentHealthDashboard.ps1`](New-EnvironmentHealthDashboard.ps1) | [Render the health report as an HTML dashboard](#new-environmenthealthdashboardps1) | Turns `Get-EnvironmentHealth.ps1` results into an offline, dark-themed dashboard. |
+| [`Set-EnvironmentHealthLogo.ps1`](Set-EnvironmentHealthLogo.ps1) | [XML configuration and logo](#xml-configuration-and-logo) | Encrypt a PNG into the optional XML configuration. |
 
 ## Scripts
 
@@ -182,11 +183,35 @@ $report | Where-Object { $_.Check -eq 'Privileged logons' } | Select-Object -Exp
 $report | ConvertTo-Json -Depth 10 | Set-Content -Encoding UTF8 'C:\Reports\environment-health.json'
 ```
 
+#### XML configuration and logo
+
+The optional XML configuration holds report targets, thresholds and dashboard settings. Copy `EnvironmentHealth.example.xml` to a protected location, edit the example values for your environment and remove settings you do not use. XML can contain sensitive server and account names: restrict file access; only the logo is encrypted.
+
+```powershell
+New-Item -ItemType Directory -Path C:\Reports -Force | Out-Null
+Copy-Item .\EnvironmentHealth.example.xml C:\Reports\EnvironmentHealth.xml
+# Edit C:\Reports\EnvironmentHealth.xml before running.
+$report = .\Get-EnvironmentHealth.ps1 -ConfigPath C:\Reports\EnvironmentHealth.xml
+$report | .\New-EnvironmentHealthDashboard.ps1 -ConfigPath C:\Reports\EnvironmentHealth.xml
+```
+
+In `<Report>`, arrays use repeated `<Value>` elements. `DomainControllers` selects DCs in the current domain for directory health; omit it to discover all DCs, and explicitly list DCs in `LogServers` for security-log checks. `Servers` lists member servers, `LogServers` lists log sources and `EventCollectors` lists Windows Event Collector hosts; each can contain multiple values. `GmsaTests` maps each `<Host name="...">` to one or more `<Account>` elements. Use one scalar `SccmProvider` and one three-character `SiteCode`, or omit both. Other collector parameters in the table below can be supplied as scalar elements; `AdditionalPrivilegedGroups`, `CertificateAuthorities`, `ExpectedCertificateTemplates` and `CriticalServices` use repeated `<Value>` elements. Omitted values retain their script defaults. Explicit command-line parameters override the corresponding XML values.
+
+For an encrypted logo, run on the Windows computer and under the Windows account that will generate the dashboard:
+
+```powershell
+.\Set-EnvironmentHealthLogo.ps1 -ConfigPath C:\Reports\EnvironmentHealth.xml -LogoPath C:\Images\logo.png
+```
+
+The helper encrypts the PNG with Windows DPAPI `CurrentUser` and stores ciphertext as `Dashboard/EncryptedLogo` in the XML. It cannot normally be decrypted by another account or computer; for a scheduled gMSA task encrypt it using that same gMSA context on that host. Back up the original PNG securely and re-encrypt after moving the configuration. The generated HTML contains the **unencrypted** embedded logo and report data; protect it accordingly. When no encrypted logo is configured, an optional `logo.png` beside the dashboard script is used as before; if neither exists, no logo is shown. A decryption error stops generation rather than silently dropping the logo.
+
 Create the report directory first and restrict access to the resulting file: membership, hostnames and security events can be sensitive. Omit optional targets to skip those checks; skipped checks are reported as `NotConfigured`, not as healthy. Each result has `Check`, `Target`, `Status`, `Detail` and a `Data` array. Report date fields and log timestamps use **UTC** in `yyyy-MM-dd HH:mm` (24-hour clock); seconds are omitted, not rounded. Calculations and capacity-history files retain their original precision. Timestamps embedded in externally supplied event messages are not reformatted. `Warning` means an observed threshold or backup condition needs review, `Error` means collection failed, and `Partial` means collection may be incomplete. An AD initialization failure stops the script; individual check failures are returned as results. Empty `Data` is not proof of health if the status is not `OK`.
 
 | Parameter | Default | Description |
 |---|---|---|
 | `Servers` | None | Explicit critical servers for certificates, disks, boot times, local Administrators, Windows updates, services and event logs. |
+| `ConfigPath` | None | Optional XML configuration file. Explicit script parameters override XML settings. |
+| `DomainControllers` | All discovered current-domain DCs | Optional list of current-domain DCs for directory health checks. `LogServers` is configured separately. |
 | `LogServers` | None | Computers whose local Security logs are queried; include all relevant DCs and servers. |
 | `EventCollectors` | None | Windows Event Collector hosts whose Wecsvc state and subscription inventory are checked. |
 | `AdditionalPrivilegedGroups` | None | Additional domain groups to inventory for effective membership and privileged account exposure. |
@@ -352,7 +377,7 @@ Renders the results from `Get-EnvironmentHealth.ps1` as one self-contained, offl
 
 Parameters: `InputObject` (pipeline), `InputPath` (JSON from `ConvertTo-Json -Depth 10`), `OutputPath` (default `.\EnvironmentHealthDashboard.html`) and `Title`. Report data is embedded as inert JSON and rendered with `textContent`. The file can contain sensitive membership and host data; restrict access to it.
 
-**Optional logo:** Place a PNG named `logo.png` beside `New-EnvironmentHealthDashboard.ps1`, for example `C:\Scripts\HealthDashboard\logo.png`, then generate the dashboard again. The logo appears at the top right and is embedded in the HTML, so the file remains self-contained. If `logo.png` is absent, no logo is shown. An unreadable file or invalid PNG signature stops generation with an error; remove or replace it. The generated HTML contains the logo even if the original file is later removed.
+**Optional logo:** Place a PNG named `logo.png` beside `New-EnvironmentHealthDashboard.ps1`, for example `C:\Scripts\HealthDashboard\logo.png`, then generate the dashboard again. The logo appears at the top left beside the heading and is embedded in the HTML. If neither this file nor an encrypted XML logo is present, no logo is shown. An unreadable file or invalid PNG signature stops generation with an error. The generated HTML contains the logo even if the original file is later removed.
 
 Report dates, including `LastLogonDate` and `PasswordLastSet`, use UTC `yyyy-MM-dd HH:mm` strings (for example `2026-11-24 08:38`), including in JSON exports from Windows PowerShell 5.1. Missing dates remain null. The dashboard also formats legacy `/Date(...)/` and ISO 8601 values in older reports. After updating the scripts and the `templates` directory, rerun the report and regenerate the HTML; existing exported files are not changed automatically. `LastLogonDate` is based on the replicated `lastLogonTimestamp`, so it is approximate rather than the precise most recent logon. To find the latest logon across domain controllers, query the non-replicated `lastLogon` on each DC.
 

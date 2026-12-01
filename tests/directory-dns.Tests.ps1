@@ -14,7 +14,9 @@ $ErrorActionPreference = 'Stop'
         })
     }
     function Get-ADDomainController {
-        param($Filter, $Server, $ErrorAction)
+        param($Filter, $Identity, $Server, $ErrorAction)
+        if ($Identity -eq 'missing') { throw 'DC lookup failed' }
+        if ($Identity -eq 'dc02') { return [pscustomobject]@{ HostName = 'dc02.example.test'; Name = 'dc02' } }
         [pscustomobject]@{ HostName = 'dc01.example.test'; Name = 'dc01' }
     }
     function Resolve-DnsName {
@@ -65,5 +67,12 @@ $ErrorActionPreference = 'Stop'
             }
         }
     }
+    $script:results.Clear()
+    $script:scenario = 'additional'
+    Get-DirectoryHealth -domain $domain -DomainControllers @('dc01', 'missing', 'dc02') -ReplicationMaxAgeHours 24 -TimeOffsetMinutes 5 -now (Get-Date)
+    foreach ($hostName in @('dc01.example.test', 'dc02.example.test')) {
+        if (@($script:results | Where-Object { $_.Check -eq 'Domain controller availability' -and $_.Target -eq $hostName }).Count -ne 1) { throw "Missing DC result for $hostName." }
+    }
+    if (@($script:results | Where-Object { $_.Check -eq 'Domain controller inventory' -and $_.Target -eq 'missing' -and $_.Status -eq 'Error' -and $_.Detail -match 'DC lookup failed' }).Count -ne 1) { throw 'DC lookup errors must be reported without skipping other DCs.' }
     'Directory DNS registration tests passed.'
 }

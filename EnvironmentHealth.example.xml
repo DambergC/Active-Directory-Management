@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<EnvironmentHealth>
+  <Report>
+    <DomainControllers>
+      <Value>dc01.corp.example.com</Value>
+      <Value>dc02.corp.example.com</Value>
+    </DomainControllers>
+    <Servers>
+      <Value>srv01.corp.example.com</Value>
+      <Value>srv02.corp.example.com</Value>
+    </Servers>
+    <LogServers>
+      <Value>dc01.corp.example.com</Value>
+      <Value>dc02.corp.example.com</Value>
+      <Value>srv01.corp.example.com</Value>
+    </LogServers>
+    <EventCollectors>
+      <Value>wec01.corp.example.com</Value>
+      <Value>wec02.corp.example.com</Value>
+    </EventCollectors>
+    <GmsaTests>
+      <Host name="srv01.corp.example.com">
+        <Account>svcApp</Account>
+      </Host>
+    </GmsaTests>
+    <SccmProvider>sccm01.corp.example.com</SccmProvider>
+    <SiteCode>ABC</SiteCode>
+    <CertificateDays>60</CertificateDays>
+    <DiskFreePercent>20</DiskFreePercent>
+  </Report>
+  <Dashboard>
+    <Title>Environment Health Report</Title>
+    <OutputPath>C:\Reports\health.html</OutputPath>
+  </Dashboard>
+</EnvironmentHealth>
