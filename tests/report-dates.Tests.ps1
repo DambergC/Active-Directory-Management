@@ -25,10 +25,13 @@ $ErrorActionPreference = 'Stop'
     if ((Format-HealthDate $offset) -cne '2026-11-24 08:38') { throw 'Offset conversion failed.' }
     if ($null -ne (Format-HealthDate $null)) { throw 'Missing date must remain null.' }
 
-    Get-BackupHealth -BackupServers @('server') -BackupMaxAgeDays 2 -now $failureTime
-    $backup = @($results | Where-Object Check -eq 'Windows Server Backup')
-    if ($backup.Count -ne 1 -or $backup[0].Status -ne 'Warning') { throw 'Later backup failure must remain a warning even in the same minute.' }
-    if (@($backup[0].Data | Where-Object { $_.TimeCreated -cne '2026-11-24 08:38' }).Count) { throw 'Backup dates are not formatted in UTC.' }
+    Get-BackupHealth -SccmProvider $null -SiteCode $null -BackupMaxAgeDays 2 -now $failureTime
+    $backup = @($results | Where-Object Check -eq 'SCCM backup')
+    if ($backup.Count -ne 1 -or $backup[0].Status -ne 'NotConfigured') { throw 'SCCM backup without provider and site must remain NotConfigured.' }
+    $removed = @($results | Where-Object {
+        $_.Check -in @('Windows Server Backup', 'Backup off-site and immutable copies', 'Backup restore tests')
+    })
+    if ($removed.Count -ne 0) { throw 'Removed backup placeholders must not be emitted.' }
 
     $historyPath = Join-Path ([System.IO.Path]::GetTempPath()) ("health-history-{0}.json" -f [guid]::NewGuid())
     try {

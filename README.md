@@ -15,7 +15,7 @@ Collection of scripts for Active Directory and Windows administration.
 
 ### Get-EnvironmentHealth.ps1
 
-Collects a read-only report containing AD replication, DNS, domain-controller, SYSVOL/NETLOGON and time checks; privileged group and local Administrators inventories; stale or service-enabled privileged account findings; certificate expiry, trust and revocation; Windows Server Backup and Configuration Manager backup events; Windows Update, critical service and event-log checks; disk-capacity snapshots and optional trends; gMSA inventory and optional host tests; and privileged logon events.
+Collects a read-only report containing AD replication, DNS, domain-controller, SYSVOL/NETLOGON and time checks; privileged group and local Administrators inventories; stale or service-enabled privileged account findings; certificate expiry, trust and revocation; Configuration Manager backup events; Windows Update, critical service and event-log checks; disk-capacity snapshots and optional trends; gMSA inventory and optional host tests; and privileged logon events.
 
 The entry point loads its checks from the adjacent `checks` directory. Keep that directory with the entry-point script when copying or deploying it. Run `Get-EnvironmentHealth.ps1` to collect the combined report; the component files define the individual checks:
 
@@ -42,7 +42,6 @@ The entry point loads its checks from the adjacent `checks` directory. Keep that
 - WinRM/PowerShell remoting and permission to read the LocalMachine certificate store on each server. gMSA tests also require the ActiveDirectory module on each specified host and permission to run `Test-ADServiceAccount` there.
 - Remote CIM/WMI access to each server and the Configuration Manager SMS Provider, including permission to read the site namespace and status messages.
 - For the expanded checks, remote PowerShell/CIM access to the named servers and CA hosts, DNS resolution, the AD replication cmdlets, and permission to read local group membership, Windows Update status and event logs. Online certificate revocation checks require the target to reach the relevant CRL/OCSP endpoints.
-- Windows Server Backup event-log checks apply only to hosts explicitly listed in `-BackupServers`; event forwarding checks query collectors explicitly listed in `-EventCollectors`.
 - Permission to read the Security event log on every explicitly specified log server. Relevant audit policies must be enabled and events must still be retained.
 
 #### Firewall requirements: sources and destinations
@@ -61,7 +60,7 @@ All ports below are **destination ports**. Source ports are normally ephemeral; 
 | Collector | Each discovered DC | TCP 445 | SMB access to `\\DC\SYSVOL` and `\\DC\NETLOGON`. |
 | Collector and remote check hosts | Their configured DNS resolvers (often DCs) | UDP and TCP 53 | DC/service discovery, A/SRV lookups and name resolution. The DNS destination need not be the monitored server. |
 | Collector and remote check hosts | Their authentication/DC infrastructure | UDP and TCP 88; UDP/TCP 389 as needed for DC locator/LDAP | Existing domain authentication and discovery prerequisites. Preserve the environment's normal domain-member rules; ADWS on 9389 does not replace them. |
-| Collector | Hosts in `GmsaTests`, `BackupServers`, `CertificateAuthorities`, `EventCollectors`, or `SccmProvider` | TCP 5985 | Optional remote PowerShell/CIM checks. The current SCCM calls use `Get-CimInstance -ComputerName` over WSMan, **not DCOM WMI**. These options alone do not require enabling generic WMI/DCOM firewall rules. |
+| Collector | Hosts in `GmsaTests`, `CertificateAuthorities`, `EventCollectors`, or `SccmProvider` | TCP 5985 | Optional remote PowerShell/CIM checks. The current SCCM calls use `Get-CimInstance -ComputerName` over WSMan, **not DCOM WMI**. These options alone do not require enabling generic WMI/DCOM firewall rules. |
 | Hosts in `GmsaTests` | Appropriate DCs and DNS resolvers | ADWS TCP 9389 plus normal domain/DNS access above | The remote `Test-ADServiceAccount` check runs on the named host. Firewall access alone does not grant password retrieval rights or solve remoting credential delegation. |
 | Servers being checked for certificate trust | CRL, OCSP and issuer/AIA locations referenced by their certificates | Usually TCP 80/443; TCP 389 for LDAP or TCP 445 for file-share locations if referenced | Outbound chain/revocation retrieval happens **on the target server**, not the collector. Allow only the actual PKI endpoints and ports, including any proxy requirements. |
 | Servers being checked for updates | Their configured WSUS or Microsoft Update endpoints | Usually TCP 8530/8531 for WSUS, or TCP 80/443; use the configured endpoint ports | Windows Update searches run on each target. Preserve the update infrastructure's approved endpoint/proxy rules. |
@@ -170,7 +169,6 @@ $report = .\Get-EnvironmentHealth.ps1 `
     -Servers 'srv01.corp.example.com', 'srv02.corp.example.com' `
     -LogServers 'dc01.corp.example.com', 'dc02.corp.example.com', 'srv01.corp.example.com' `
     -EventCollectors 'wec01.corp.example.com' `
-    -BackupServers 'backup01.corp.example.com' `
     -AdditionalPrivilegedGroups 'Server Admins','PKI Admins' `
     -CertificateAuthorities 'ca01.corp.example.com' `
     -ExpectedCertificateTemplates 'Corp-Workstation','Corp-Server' `
@@ -191,7 +189,6 @@ Create the report directory first and restrict access to the resulting file: mem
 | `Servers` | None | Explicit critical servers for certificates, disks, boot times, local Administrators, Windows updates, services and event logs. |
 | `LogServers` | None | Computers whose local Security logs are queried; include all relevant DCs and servers. |
 | `EventCollectors` | None | Windows Event Collector hosts whose Wecsvc state and subscription inventory are checked. |
-| `BackupServers` | None | Hosts whose Windows Server Backup operational events are checked. |
 | `AdditionalPrivilegedGroups` | None | Additional domain groups to inventory for effective membership and privileged account exposure. |
 | `CertificateAuthorities` | None | CA hosts whose CertSvc service state is checked. |
 | `ExpectedCertificateTemplates` | None | Template names expected to be published by at least one enterprise CA. |
@@ -200,7 +197,7 @@ Create the report directory first and restrict access to the resulting file: mem
 | `NewServerDays` | 30 | Lookback for server computer-object creation. |
 | `CertificateDays` | 60 | Report certificates expiring in fewer than this many days, including expired certificates. |
 | `LogonDays` | 1 | Security event lookback in days. |
-| `BackupMaxAgeDays` | 2 | Lookback for Configuration Manager status messages and Windows Server Backup events. |
+| `BackupMaxAgeDays` | 2 | Lookback for Configuration Manager status messages. |
 | `ReplicationMaxAgeHours` | 24 | Maximum age for successful AD replication partner metadata. |
 | `TimeOffsetMinutes` | 5 | Maximum absolute DC clock offset from the report collector. |
 | `DiskFreePercent` | 20 | Warn when a fixed logical disk has strictly less than this percentage free. |
@@ -313,7 +310,6 @@ The remote host needs the AD module and access to a DC. A WinRM second-hop authe
 - SCCM backup reports success message 5035 and subsequent warning/error status messages from `SMS_SITE_BACKUP` within the lookback. `OK` indicates a recent success message with no later warning/error in that window, not that a later backup completed or that a restore will work. Other backup products and SQL-only backups are not checked. See [Microsoft's status-message reference](https://learn.microsoft.com/en-us/intune/configmgr/develop/reference/core/servers/manage/sms_statusmessage-server-wmi-class).
 - Logons include event 4624 when the target SID matches a currently resolved member of the three groups, plus **all** event 4672 special-privilege assignments, including service and system accounts. Event 4672 can be correlated with 4624 via `LogonId` on the same host. Group membership at the time of an event, other privileged groups, events on unlisted hosts, missing audit policy and expired logs are not covered. Results can be large.
 - Disk checks cover fixed logical disks only, not unmounted volumes or network shares. Last boot time is informational, not an uptime alert.
-- Windows Server Backup checks inspect the operational log only; they do not discover arbitrary backup products. Off-site/immutable-copy status and scheduled restore-test evidence are always `NotConfigured` until a product-specific integration is added. Successful job events do not demonstrate recoverability.
 - Pending Windows updates are queried from each host's configured update source and are not compared with an approved patch baseline. Event collector checks inventory Wecsvc and configured subscriptions; they do not prove every source forwards the required channels. A non-running Wecsvc is reported as `NotConfigured` and subscriptions are not queried; investigate if the server is expected to collect events. Service-query and subscription-enumeration failures are still `Error`. Disk trends require repeated runs using the same protected `CapacityHistoryPath`.
 
 #### Checks to consider later
@@ -323,6 +319,25 @@ The remote host needs the AD module and access to a DC. A WinRM second-hop authe
 - Fine-grained password policy coverage, unexpected exceptions and effective policies.
 - Backup-product-specific off-site/immutable-copy evidence and scheduled restore-test results.
 - End-to-end event forwarding checks for expected sources, subscriptions and delivery freshness.
+
+#### Configure checks reported as `NotConfigured`
+
+`NotConfigured` means a required parameter or product integration was not supplied. It does not mean the control passed or failed. Configure only the checks that are in scope, rerun collection and regenerate the dashboard.
+
+| Report check or group | Configuration required |
+|---|---|
+| Server, disk, reboot, certificate, Windows Update, service and local Administrators checks | Pass `-Servers` with the critical member server FQDNs, for example `-Servers 'srv01.corp.example.com','srv02.corp.example.com'`. |
+| Privileged Security-log events | Pass `-LogServers` with the DCs and member servers to read. Enable the required audit policy and keep events for at least `-LogonDays`. |
+| gMSA host test | Pass `-GmsaTests` as a host-to-account mapping, for example `-GmsaTests @{ 'srv01.corp.example.com' = @('svcApp') }`. |
+| Windows Event Forwarding collector | Pass `-EventCollectors` with the FQDN of each actual collector. Wecsvc must be running for subscription enumeration. |
+| SCCM/Configuration Manager backup and version | Pass both `-SccmProvider 'provider.corp.example.com'` and `-SiteCode 'ABC'`. The account needs read access to `root/SMS/site_<SiteCode>` on the SMS Provider. |
+| Certificate authority service and templates | Pass `-CertificateAuthorities` with CA FQDNs and `-ExpectedCertificateTemplates 'Template1','Template2'` to compare publication against an approved baseline. |
+| Additional privileged role groups | Pass `-AdditionalPrivilegedGroups 'Server Admins','PKI Admins'`, replacing them with groups approved by the role model. |
+| Disk capacity trends | Pass `-CapacityHistoryPath 'C:\ProgramData\EnvironmentHealth\capacity.json'` and run repeatedly. Use the same protected file and keep snapshots long enough for `-CapacityTrendDays`. |
+| Off-site/secondary/immutable backup copies | The script has no provider-neutral integration for this. Integrate a read-only source from the approved backup platform, such as its API or module, and check recent copy success, destination, retention/lock status and vendor errors. |
+| Scheduled restore tests | The script has no provider-neutral restore-test integration. Schedule and record an isolated restore in the approved backup platform, then integrate vendor/API/ticket evidence. Verify recovery success and integrity, not only that the restore job started. |
+
+Before trusting a backup integration, define its workload scope and thresholds for copy age, recovery age and restore-test frequency. A successful primary job or copy is not proof that a recovery point is restorable.
 
 For full help, run `Get-Help .\Get-EnvironmentHealth.ps1 -Full`.
 
