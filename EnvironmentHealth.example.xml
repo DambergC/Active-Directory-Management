@@ -15,17 +15,14 @@
     <EventCollectors>
 		<Value>dc01.corp.hogwart.org</Value>
     </EventCollectors>
-    <GmsaTests>
-      <Host name="">
-        <Account></Account>
-      </Host>
-    </GmsaTests>
+    <GmsaTests />
     <SccmProvider>cm01.corp.hogwart.org</SccmProvider>
     <SiteCode>ps1</SiteCode>
     <CertificateDays>60</CertificateDays>
     <DiskFreePercent>20</DiskFreePercent>
     <ThrottleLimit>8</ThrottleLimit>
     <CertificateRevocationMode>Online</CertificateRevocationMode>
+    <PrivilegedLogonMaxEvents>5000</PrivilegedLogonMaxEvents>
   </Report>
 <Dashboard>
     <Title>Status för miljön...</Title>

@@ -28,6 +28,8 @@ param(
     [int] $CertificateDays = 60,
     [ValidateRange(1, 3650)]
     [int] $LogonDays = 1,
+    [ValidateRange(100, 1000000)]
+    [int] $PrivilegedLogonMaxEvents = 5000,
     [ValidateRange(1, 3650)]
     [int] $BackupMaxAgeDays = 2,
     [ValidateRange(1, 8760)]
@@ -187,7 +189,7 @@ $tasks.Add((New-HealthTask 'SCCM version' $(if ($SccmProvider) { $SccmProvider }
 $tasks.Add((New-HealthTask 'SCCM backup' $(if ($SccmProvider) { $SccmProvider } else { '-' }) 'Get-BackupHealth' @{ SccmProvider = $SccmProvider; SiteCode = $SiteCode; BackupMaxAgeDays = $BackupMaxAgeDays; now = $now }))
 foreach ($name in (Get-TaskTargets $LogServers)) {
     $server = [string[]]@($name | Where-Object { $_ })
-    $tasks.Add((New-HealthTask 'Privileged logons' $(if ($name) { $name } else { '-' }) 'Get-PrivilegedLogonHealth' @{ LogServers = $server; LogonDays = $LogonDays; now = $now; PrivilegedSids = $privilegedMembership.Sids; MembershipComplete = $privilegedMembership.MembershipComplete }))
+    $tasks.Add((New-HealthTask 'Privileged logons' $(if ($name) { $name } else { '-' }) 'Get-PrivilegedLogonHealth' @{ LogServers = $server; LogonDays = $LogonDays; now = $now; PrivilegedSids = $privilegedMembership.Sids; MembershipComplete = $privilegedMembership.MembershipComplete; ExcludedSids = $privilegedMembership.ExcludedSids; MaxEvents = $PrivilegedLogonMaxEvents }))
 }
 
 $modules = @(if (Get-Module ActiveDirectory) { 'ActiveDirectory' })
