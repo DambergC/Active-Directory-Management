@@ -384,6 +384,8 @@ For full help, run `Get-Help .\Get-EnvironmentHealth.ps1 -Full`.
 
 Renders the results from `Get-EnvironmentHealth.ps1` as one self-contained, offline HTML file styled like [windows-security-health-dashboard](https://github.com/DambergC/windows-security-health-dashboard): status cards, an attention-items table, tabs per check group (Active Directory, privileged access, certificates, backups, security posture, gMSA, Configuration Manager and server operations), sortable tables, find-in-page (`/`), a row detail dialog and print/PDF. It makes no changes to AD or servers and only writes the output file. Keep the `templates` directory next to the script.
 
+The overview shows **one tile per check**, combining all target servers. Its status reflects the worst result and its subtitle shows status counts. Click a tile to see results by target, then click a target row for full detail. The attention-items and results tables retain individual target results.
+
 ```powershell
 .\Get-EnvironmentHealth.ps1 -Servers 'srv01' | .\New-EnvironmentHealthDashboard.ps1 -OutputPath C:\Reports\health.html
 .\New-EnvironmentHealthDashboard.ps1 -InputPath C:\Reports\environment-health.json -OutputPath C:\Reports\health.html
