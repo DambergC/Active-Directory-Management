@@ -1,17 +1,32 @@
 function Get-DirectoryHealth {
     param(
         $domain,
+        [string[]] $DomainControllers = @(),
         [int] $ReplicationMaxAgeHours,
         [int] $TimeOffsetMinutes,
         [datetime] $now
     )
 
-    try {
-        $controllers = @(Get-ADDomainController -Filter * -Server $domain.DNSRoot -ErrorAction Stop)
-        if ($controllers.Count -eq 0) { throw 'No domain controllers were returned.' }
-    } catch {
-        Add-Result 'Domain controller inventory' $domain.DNSRoot 'Error' $_.Exception.Message
-        return
+    $controllers = @()
+    if ($DomainControllers.Count -gt 0) {
+        foreach ($name in $DomainControllers) {
+            try {
+                $controller = Get-ADDomainController -Identity $name -Server $domain.DNSRoot -ErrorAction Stop
+                if (-not $controller) { throw 'No domain controller was returned.' }
+                $controllers += $controller
+            } catch {
+                Add-Result 'Domain controller inventory' $name 'Error' $_.Exception.Message
+            }
+        }
+        if ($controllers.Count -eq 0) { return }
+    } else {
+        try {
+            $controllers = @(Get-ADDomainController -Filter * -Server $domain.DNSRoot -ErrorAction Stop)
+            if ($controllers.Count -eq 0) { throw 'No domain controllers were returned.' }
+        } catch {
+            Add-Result 'Domain controller inventory' $domain.DNSRoot 'Error' $_.Exception.Message
+            return
+        }
     }
 
     $srvQueryFailed = $false

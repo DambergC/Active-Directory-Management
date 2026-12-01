@@ -14,7 +14,7 @@ html,body{margin:0;padding:0}
 body{background:var(--bg);color:var(--fg);font:13px/1.45 "Segoe UI",system-ui,-apple-system,Arial,sans-serif}
 .hdr{background:var(--panel);border-bottom:1px solid var(--line);padding:14px 18px;position:sticky;top:0;z-index:40}
 .hdr h1{margin:0 0 4px;font-size:19px;font-weight:600}
-.hdr-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.hdr-top{display:flex;align-items:center;gap:12px}
 .hdr-title{min-width:0}
 .hdr-logo{display:block;max-width:min(160px,35vw);max-height:70px;width:auto;height:auto;object-fit:contain}
 .sub{color:var(--muted);font-size:12px}
@@ -82,8 +82,8 @@ tbody tr.empty{background:transparent;cursor:default;color:var(--dim);font-style
 <body>
 <div class="hdr">
   <div class="hdr-top">
-    <div class="hdr-title"><h1 id="h1"></h1><div class="sub" id="sub"></div></div>
     __LOGO__
+    <div class="hdr-title"><h1 id="h1"></h1><div class="sub" id="sub"></div></div>
   </div>
   <div class="toolbar">
     <input type="search" id="find" placeholder="Find in all tables&hellip;  (press /)" style="width:250px">
