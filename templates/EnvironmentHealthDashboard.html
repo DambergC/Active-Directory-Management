@@ -207,12 +207,33 @@ function showRow(r){
 function closeRow(){ document.getElementById('mask').classList.remove('on'); }
 function attention(rows){ return rows.filter(function(r){ return r._sev==='Critical'||r._sev==='Warning'; }); }
 
+function groupChecks(rows){
+  var checks = new Map(), rank = {Error:0, Warning:1, Partial:2, NotConfigured:3, OK:4};
+  rows.forEach(function(r){
+    var check = checks.get(r.Check);
+    if(!check){ check = {Check:r.Check, Status:r.Status, _sev:r._sev, rows:[]}; checks.set(r.Check, check); }
+    check.rows.push(r);
+    if(rank[r.Status]<rank[check.Status]){ check.Status=r.Status; check._sev=r._sev; }
+  });
+  return Array.from(checks.values()).sort(function(a,b){ return order[a._sev]-order[b._sev]; });
+}
+function showCheck(check){
+  var mb = document.getElementById('mb'); mb.textContent='';
+  document.getElementById('mt').textContent = check.Check;
+  var t = makeTable(check.rows, resultCols, showRow);
+  mb.appendChild(panel('Results by target - click a row for full detail', t.node)); t.draw();
+  document.getElementById('mask').classList.add('on');
+}
+
 tabs.push({name:'Overview', count:0, build:function(sec){
   var cards = el('div','cards');
-  R.slice().sort(function(a,b){ return order[a._sev]-order[b._sev]; }).forEach(function(r){
-    var c = el('div','card '+CARD[r._sev]);
-    c.appendChild(el('div','t',r.Check)); c.appendChild(el('div','v',r.Status));
-    c.appendChild(el('div','s',r.Target)); c.addEventListener('click', function(){ showRow(r); });
+  groupChecks(R).forEach(function(check){
+    var c = el('div','card '+CARD[check._sev]), counts = new Map();
+    check.rows.forEach(function(r){ counts.set(r.Status, (counts.get(r.Status)||0)+1); });
+    var summary = Array.from(counts, function(entry){ return entry[1]+' '+entry[0]; }).join(', ');
+    c.appendChild(el('div','t',check.Check)); c.appendChild(el('div','v',check.Status));
+    c.appendChild(el('div','s',check.rows.length+' target result(s): '+summary));
+    c.addEventListener('click', function(){ showCheck(check); });
     cards.appendChild(c);
   });
   sec.appendChild(cards);
