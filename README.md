@@ -352,6 +352,8 @@ Renders the results from `Get-EnvironmentHealth.ps1` as one self-contained, offl
 
 Parameters: `InputObject` (pipeline), `InputPath` (JSON from `ConvertTo-Json -Depth 10`), `OutputPath` (default `.\EnvironmentHealthDashboard.html`) and `Title`. Report data is embedded as inert JSON and rendered with `textContent`. The file can contain sensitive membership and host data; restrict access to it.
 
+**Optional logo:** Place a PNG named `logo.png` beside `New-EnvironmentHealthDashboard.ps1`, for example `C:\Scripts\HealthDashboard\logo.png`, then generate the dashboard again. The logo appears at the top right and is embedded in the HTML, so the file remains self-contained. If `logo.png` is absent, no logo is shown. An unreadable file or invalid PNG signature stops generation with an error; remove or replace it. The generated HTML contains the logo even if the original file is later removed.
+
 Report dates, including `LastLogonDate` and `PasswordLastSet`, use UTC `yyyy-MM-dd HH:mm` strings (for example `2026-11-24 08:38`), including in JSON exports from Windows PowerShell 5.1. Missing dates remain null. The dashboard also formats legacy `/Date(...)/` and ISO 8601 values in older reports. After updating the scripts and the `templates` directory, rerun the report and regenerate the HTML; existing exported files are not changed automatically. `LastLogonDate` is based on the replicated `lastLogonTimestamp`, so it is approximate rather than the precise most recent logon. To find the latest logon across domain controllers, query the non-replicated `lastLogon` on each DC.
 
 #### Dashboard setup
