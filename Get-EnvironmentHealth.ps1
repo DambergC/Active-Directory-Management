@@ -13,7 +13,6 @@ param(
     [string[]] $Servers = @(),
     [string[]] $LogServers = @(),
     [string[]] $EventCollectors = @(),
-    [string[]] $BackupServers = @(),
     [string[]] $AdditionalPrivilegedGroups = @(),
     [string[]] $CertificateAuthorities = @(),
     [string[]] $ExpectedCertificateTemplates = @(),
@@ -124,7 +123,7 @@ Get-DiskSpaceHealth -Servers $Servers -DiskFreePercent $DiskFreePercent -Capacit
 Get-ServerRebootHealth -Servers $Servers
 Get-ServerOperationsHealth -Servers $Servers -CriticalServices $CriticalServices -EventCollectors $EventCollectors -EventLogMaxPercent $EventLogMaxPercent
 Get-SccmHealth -SccmProvider $SccmProvider -SiteCode $SiteCode
-Get-BackupHealth -SccmProvider $SccmProvider -SiteCode $SiteCode -BackupServers $BackupServers -BackupMaxAgeDays $BackupMaxAgeDays -now $now
+Get-BackupHealth -SccmProvider $SccmProvider -SiteCode $SiteCode -BackupMaxAgeDays $BackupMaxAgeDays -now $now
 Get-PrivilegedExposureHealth -domain $domain -rootDomain $rootDomain -AdditionalPrivilegedGroups $AdditionalPrivilegedGroups -Servers $Servers -StaleDays $StaleDays -now $now
 Get-PrivilegedLogonHealth -LogServers $LogServers -LogonDays $LogonDays -now $now `
     -PrivilegedSids $privilegedMembership.Sids -MembershipComplete $privilegedMembership.MembershipComplete
