@@ -53,7 +53,10 @@ $ErrorActionPreference = 'Stop'
         [pscustomobject]@{ MinPasswordLength = 14; ComplexityEnabled = $true; ReversibleEncryptionEnabled = $false; LockoutThreshold = 5 }
     }
     function Get-ADOptionalFeature {
-        param($Filter, $Server, $ErrorAction)
+        param($Identity, $Server, $ErrorAction)
+        if ($Identity -ne 'Recycle Bin Feature' -or $Server -ne $domain.DNSRoot) {
+            throw 'Recycle Bin feature must be retrieved directly from the domain.'
+        }
         [pscustomobject]@{ EnabledScopes = @($domain.DistinguishedName) }
     }
 
