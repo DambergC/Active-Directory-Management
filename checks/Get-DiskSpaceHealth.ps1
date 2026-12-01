@@ -5,8 +5,11 @@ function Get-DiskSpaceHealth {
         [string] $CapacityHistoryPath,
         [int] $CapacityTrendDays,
         [int] $CapacityTrendDropPercent,
-        [datetime] $now
+        [datetime] $now,
+        [ValidateSet('All', 'Server', 'Shared')] [string] $Scope = 'All'
     )
+    # Shared history cannot be updated safely by parallel per-server calls.
+    if ($Scope -eq 'Server') { $CapacityHistoryPath = $null }
     $history = @()
     if ($CapacityHistoryPath) {
         try {
@@ -17,10 +20,11 @@ function Get-DiskSpaceHealth {
             Add-Result 'Disk capacity trend' $CapacityHistoryPath 'Error' "Could not read capacity history: $($_.Exception.Message)"
             $CapacityHistoryPath = $null
         }
-    } else {
+    } elseif ($Scope -ne 'Server') {
         Add-Result 'Disk capacity trend' '-' 'NotConfigured' 'Provide -CapacityHistoryPath to persist snapshots for trend comparisons.'
     }
 
+    if ($Scope -eq 'Shared') { return }
     $samples = New-Object 'System.Collections.Generic.List[object]'
     if ($Servers.Count -eq 0) {
         Add-Result 'Disk space' '-' 'NotConfigured' 'Provide -Servers.'

@@ -44,7 +44,7 @@ function Get-HealthReportSettings {
     param([xml] $Config)
 
     $arrayNames = @('DomainControllers', 'Servers', 'LogServers', 'EventCollectors', 'AdditionalPrivilegedGroups', 'CertificateAuthorities', 'ExpectedCertificateTemplates', 'CriticalServices')
-    $scalarNames = @('SccmProvider', 'SiteCode', 'NewServerDays', 'CertificateDays', 'LogonDays', 'BackupMaxAgeDays', 'ReplicationMaxAgeHours', 'TimeOffsetMinutes', 'DiskFreePercent', 'EventLogMaxPercent', 'CapacityHistoryPath', 'CapacityTrendDays', 'CapacityTrendDropPercent', 'StaleDays', 'KrbtgtMaxAgeDays', 'MinPasswordLength', 'LogPath', 'LogRetentionDays')
+    $scalarNames = @('SccmProvider', 'SiteCode', 'NewServerDays', 'CertificateDays', 'LogonDays', 'BackupMaxAgeDays', 'ReplicationMaxAgeHours', 'TimeOffsetMinutes', 'DiskFreePercent', 'EventLogMaxPercent', 'CapacityHistoryPath', 'CapacityTrendDays', 'CapacityTrendDropPercent', 'StaleDays', 'KrbtgtMaxAgeDays', 'MinPasswordLength', 'LogPath', 'LogRetentionDays', 'ThrottleLimit', 'CertificateRevocationMode')
     $result = @{}
     $report = $Config.DocumentElement.SelectSingleNode('Report')
     if (-not $report) { return $result }
