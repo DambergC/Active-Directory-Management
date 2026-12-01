@@ -14,15 +14,24 @@ function Get-DirectoryHealth {
         return
     }
 
+    $srvQueryFailed = $false
     try {
-        $srvRecords = @(Resolve-DnsName -Name "_ldap._tcp.dc._msdcs.$($domain.DNSRoot)" -Type SRV -ErrorAction Stop)
+        $dnsResponse = @(Resolve-DnsName -Name "_ldap._tcp.dc._msdcs.$($domain.DNSRoot)" -Type SRV -ErrorAction Stop)
+        $srvRecords = @($dnsResponse | Where-Object { $_.Type -eq 'SRV' -and $_.Section -eq 'Answer' })
+        $invalidSrvRecords = @($srvRecords | Where-Object { [string]::IsNullOrWhiteSpace($_.NameTarget) })
     } catch {
+        $srvQueryFailed = $true
         $srvRecords = @()
+        $invalidSrvRecords = @()
         Add-Result 'AD DNS registration' $domain.DNSRoot 'Error' $_.Exception.Message
     }
 
     foreach ($dc in $controllers) {
         $hostName = $dc.HostName
+        if ([string]::IsNullOrWhiteSpace($hostName)) {
+            Add-Result 'AD DNS registration' $dc.Name 'Error' 'Domain controller inventory returned an empty host name.'
+            continue
+        }
         try {
             Get-ADRootDSE -Server $hostName -ErrorAction Stop | Out-Null
             Add-Result 'Domain controller availability' $hostName 'OK' 'LDAP rootDSE query succeeded.'
@@ -65,10 +74,16 @@ function Get-DirectoryHealth {
         }
 
         try {
-            $address = @(Resolve-DnsName -Name $hostName -Type A -ErrorAction Stop)
-            $registered = @($srvRecords | Where-Object { $_.NameTarget.TrimEnd('.') -ieq $hostName.TrimEnd('.') })
-            $status = if ($registered.Count -gt 0) { 'OK' } else { 'Warning' }
-            Add-Result 'AD DNS registration' $hostName $status "A records: $($address.Count); LDAP SRV records for this controller: $($registered.Count)." @($address | Select-Object Name, Type, IPAddress)
+            $address = @(Resolve-DnsName -Name $hostName -Type A -ErrorAction Stop |
+                Where-Object { $_.Type -eq 'A' -and $_.IPAddress })
+            $registered = @($srvRecords | Where-Object {
+                -not [string]::IsNullOrWhiteSpace($_.NameTarget) -and $_.NameTarget.TrimEnd('.') -ieq $hostName.TrimEnd('.')
+            })
+            $status = if ($srvQueryFailed -or $invalidSrvRecords.Count -gt 0) { 'Partial' } elseif ($address.Count -eq 0 -or $registered.Count -eq 0) { 'Warning' } else { 'OK' }
+            $detail = "A records: $($address.Count); LDAP SRV records for this controller: $($registered.Count)."
+            if ($srvQueryFailed) { $detail += ' SRV query failed; see the domain DNS error.' }
+            if ($invalidSrvRecords.Count -gt 0) { $detail += " $($invalidSrvRecords.Count) SRV answer(s) have no target; registration may be incomplete." }
+            Add-Result 'AD DNS registration' $hostName $status $detail @($address | Select-Object Name, Type, IPAddress)
         } catch {
             Add-Result 'AD DNS registration' $hostName 'Error' $_.Exception.Message
         }
