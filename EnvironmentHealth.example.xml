@@ -23,7 +23,7 @@
     <ThrottleLimit>8</ThrottleLimit>
     <CertificateRevocationMode>Online</CertificateRevocationMode>
     <LogonDays>1</LogonDays>
-    <PrivilegedLogonMaxEvents>5000</PrivilegedLogonMaxEvents>
+    <PrivilegedLogonMaxEvents>1000</PrivilegedLogonMaxEvents>
   </Report>
 <Dashboard>
     <Title>Status för miljön...</Title>
