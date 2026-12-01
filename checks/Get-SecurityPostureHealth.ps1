@@ -84,7 +84,7 @@ function Get-SecurityPostureHealth {
     } catch { Add-Result 'Password policy' $server 'Error' $_.Exception.Message }
 
     try {
-        $feature = Get-ADOptionalFeature -Filter 'Name -eq "Recycle Bin Feature"' -Server $server -ErrorAction Stop
+        $feature = Get-ADOptionalFeature -Identity 'Recycle Bin Feature' -Server $server -ErrorAction Stop
         $enabled = [bool]($feature -and $feature.EnabledScopes.Count -gt 0)
         $status = if ($enabled) { 'OK' } else { 'Warning' }
         Add-Result 'AD Recycle Bin' $server $status "AD Recycle Bin enabled: $enabled."
