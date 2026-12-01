@@ -5,7 +5,8 @@ function Get-PrivilegedExposureHealth {
         [string[]] $AdditionalPrivilegedGroups,
         [string[]] $Servers,
         [int] $StaleDays,
-        [datetime] $now
+        [datetime] $now,
+        [ValidateSet('All', 'Server', 'Shared')] [string] $Scope = 'All'
     )
 
     $groups = @(
@@ -17,6 +18,7 @@ function Get-PrivilegedExposureHealth {
         $groups += [pscustomobject]@{ Name = $name; Identity = $name; Server = $domain.DNSRoot }
     }
 
+    if ($Scope -eq 'Server') { $groups = @() }
     $cutoff = $now.AddDays(-$StaleDays)
     foreach ($group in $groups) {
         try {
@@ -66,6 +68,7 @@ function Get-PrivilegedExposureHealth {
         }
     }
 
+    if ($Scope -eq 'Shared') { return }
     if ($Servers.Count -eq 0) {
         Add-Result 'Local Administrators membership' '-' 'NotConfigured' 'Provide -Servers with critical servers to inventory their local Administrators groups.'
     }

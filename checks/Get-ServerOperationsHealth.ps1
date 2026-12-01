@@ -3,14 +3,16 @@ function Get-ServerOperationsHealth {
         [string[]] $Servers,
         [string[]] $CriticalServices,
         [string[]] $EventCollectors,
-        [int] $EventLogMaxPercent
+        [int] $EventLogMaxPercent,
+        [ValidateSet('All', 'Server', 'Shared')] [string] $Scope = 'All'
     )
 
-    if ($Servers.Count -eq 0) {
+    $serverList = if ($Scope -eq 'Shared') { @() } else { @($Servers) }
+    if ($Scope -ne 'Shared' -and $Servers.Count -eq 0) {
         Add-Result 'Server operations' '-' 'NotConfigured' 'Provide -Servers.'
     }
 
-    foreach ($server in $Servers) {
+    foreach ($server in $serverList) {
         try {
             $services = @(Get-CimInstance -ComputerName $server -ClassName Win32_Service -ErrorAction Stop |
                 Where-Object { $_.Name -in $CriticalServices } |
@@ -81,6 +83,7 @@ function Get-ServerOperationsHealth {
         }
     }
 
+    if ($Scope -eq 'Server') { return }
     if ($EventCollectors.Count -eq 0) {
         Add-Result 'Windows Event Forwarding' '-' 'NotConfigured' 'Provide -EventCollectors to inventory their collector service and subscriptions.'
     }
