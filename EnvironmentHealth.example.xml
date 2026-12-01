@@ -22,6 +22,7 @@
     <DiskFreePercent>20</DiskFreePercent>
     <ThrottleLimit>8</ThrottleLimit>
     <CertificateRevocationMode>Online</CertificateRevocationMode>
+    <LogonDays>1</LogonDays>
     <PrivilegedLogonMaxEvents>5000</PrivilegedLogonMaxEvents>
   </Report>
 <Dashboard>
